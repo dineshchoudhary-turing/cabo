@@ -44,7 +44,8 @@ Rules are exactly the spec's "Rules" section. Key exactness points:
 - Exchange (from draw or discard) with k ≥ 1 slots: all chosen cards equal → chosen cards go to discard (in slot order), drawn card goes to the lowest chosen index (faceUp = false if from deck, true if from discard), other chosen slots are removed. Not all equal → chosen cards become faceUp in place, drawn card is appended (faceUp false from deck / true from discard). k = 1 always matches.
 - `takeDiscard` illegal if discard is empty. `discardDrawn` of 7–12 → `turn = {step:'power'}`; otherwise turn ends.
 - Peek: own face-down slot. Spy: other active player's face-down slot. Swap: own slot ↔ other active player's slot, faceUp flags travel with the cards; illegal to target the Cabo caller's cards after Cabo. Reveal goes to `reveals` for the actor; all non-initial reveals are cleared at the next applied action.
-- Initial peek: during phase 'peek' every active player sends `initialPeek` once; reveals stay until phase becomes 'turn' (when all active players peeked), then cleared.
+- Initial peek: during phase 'peek' every active player sends `initialPeek` once; phase becomes 'turn' when all active players have peeked. The `initialPeek` action itself never clears reveals (so the last peeker still sees theirs); initial reveals are cleared by the first applied turn action.
+- `GameState.events` is trimmed to the last 20 in state (it is persisted every action).
 - Cabo: only at `step:'start'`, only if `caboBy === null`. After that each other active player gets exactly one turn; then round ends.
 - Deck out: drawing the last card sets `deckOut`; round ends when that turn ends.
 - Round end scoring per spec (Kamikaze = exactly 4 cards: two 12 + two 13 → 0, others 50, overrides Cabo rule; caller lowest-or-tied → 0 else +10; total exactly 100 and !resetUsed → 50, resetUsed = true). Left players score nothing and are not in results. Any total > 100 → phase 'gameEnd', `winners` = lowest total among active, tie → lower last-round score, still tied → all.
@@ -64,7 +65,9 @@ Rules are exactly the spec's "Rules" section. Key exactness points:
   - `game ends when a total > 100; winners lowest; tie → lower last round; still tied → shared`
   - `nextRound start seat = lowest last-round score, tie → first clockwise from previous start`
   - `rejects invalid slots` (out of range, duplicates, empty, non-integer) and `rejects actions out of turn / wrong step`
-  - `removePlayer of current seat advances turn`; `removePlayer leaving <2 active ends game`
+  - `removePlayer of current seat advances turn`; `removePlayer leaving <2 active ends game`; `removePlayer of cabo caller mid-countdown still ends round`; `removePlayer of last un-peeked player starts turns`; `removePlayer of startSeat player`
+  - `last initial peeker still sees their reveals after phase becomes turn`
+  - `unknown target player id / left player as target rejected`
   - `viewFor never leaks hidden cards` — for random seeded games played with random legal actions for 200 steps, assert every viewer's view has non-null `card` only for faceUp slots, own reveals, or own drawn card.
   - `applyAction never mutates input state` (deep-freeze input).
 - [ ] **Step 2:** `npx vitest run src/game` → FAIL ("not implemented").
@@ -85,14 +88,15 @@ Rules are exactly the spec's "Rules" section. Key exactness points:
 
 Behavior:
 - Use the WebSocket Hibernation API (`ctx.acceptWebSocket`, `webSocketMessage`, `webSocketClose`); store player id on the socket with `serializeAttachment`.
-- `hello`: names trimmed, 1–16 chars else `badName`. `create:true` on a room with players → `taken`; `create` falsy on an empty room → `notFound`. Valid `token` → resume that seat (online = true), even after game start. New player after start → `started`; 5th player → `full`. First player is host. Reply `welcome {token, playerId}` (token = `crypto.randomUUID()`), then broadcast `room`.
+- `hello`: names trimmed, 1–16 chars else `badName`. `create:true` on a room with players → `taken`; `create` falsy on an empty room → `notFound`. Valid `token` → resume that seat (online = true), even after game start; an unknown token is treated as a fresh join. New player after start → `started`; 5th player → `full`. First player is host. Reply `welcome {token, playerId}` (token = `crypto.randomUUID()`), then broadcast `room`.
 - Host-only messages (`start`, `nextRound`, `playAgain`, `kick`) from non-host → `notHost`. `kick` only for offline players; in lobby it removes the seat, in game calls `removePlayer`.
 - `action` → `applyAction`; on `{ok:false}` reply `error illegal` with the engine message.
-- On close: mark offline; if host, host = next online player in seat order (if any). In lobby, an offline player is removed after they disconnect (no game to protect).
+- On close: mark offline; if host, host = next online player in seat order (if any). Offline players keep their seat in the lobby too (a host refreshing must not empty the room); host can kick them.
 - Every change: persist `RoomState` with `ctx.storage.put('room', state)`, then send each connected socket its own `{type:'room', room: roomViewFor(room, id)}`. Load from storage in constructor with `ctx.blockConcurrencyWhile`.
 - Cleanup: `ctx.storage.setAlarm(now + 24h)` on activity; `alarm()` deletes all storage if no sockets are connected and inactive ≥ 24h.
 
-- [ ] **Step 1:** Failing tests in `worker/lobby.test.ts`: `create claims empty room`, `create on taken room errors`, `join unknown room → notFound`, `bad names rejected`, `5th player → full`, `join after start → started`, `reconnect restores seat and view` (token resume mid-turn keeps drawn card visible), `non-host start → notHost`, `start needs 2–4`, `host migrates when host disconnects`, `kick online player rejected`, `illegal action → error illegal`, `roomViewFor hides others' tokens` (tokens never appear in RoomView).
+- Already proven: `npm run dev` + `env.ROOM.getByName(code).fetch(req)` + `ctx.acceptWebSocket` echo works (current `worker/index.ts`).
+- [ ] **Step 1:** Failing tests in `worker/lobby.test.ts`: `create claims empty room`, `create on taken room errors`, `join unknown room → notFound`, `bad names rejected`, `5th player → full`, `join after start → started`, `reconnect restores seat and view` (token resume mid-turn keeps drawn card visible), `non-host start → notHost`, `start needs 2–4`, `host migrates when host disconnects`, `kick online player rejected`, `illegal action → error illegal`, `roomViewFor hides others' tokens` (tokens never appear in RoomView), `malformed input → badMessage, never throws` (non-JSON, unknown type, missing action, wrong field types — `room.ts` parses JSON and validates shape before calling `handleMessage`).
 - [ ] **Step 2:** `npx vitest run worker` → FAIL.
 - [ ] **Step 3:** Implement `worker/lobby.ts`, `worker/room.ts`, `worker/index.ts`.
 - [ ] **Step 4:** `npx vitest run worker` PASS; `npm run typecheck` clean; `npm run dev`, then a quick Node WebSocket script (Node 24 has global `WebSocket`) connects two clients to `/ws/TEST`, creates, joins, starts, and receives personalized `room` messages.
@@ -102,6 +106,7 @@ Behavior:
 **Files (all under `src/client/`):**
 - `main.tsx` (mount + routing by `location.pathname`: `/` → Home, `/r/:CODE` → RoomScreen)
 - `useRoom.ts` — hook: `useRoom(code: string, opts: { name: string; create: boolean }) → { room: RoomView | null; error: { code: ErrorCode; message: string } | null; send(msg: ClientMsg): void; status: 'connecting'|'open'|'closed' }`. Connects to `${ws|wss}://${location.host}/ws/${code}`, sends `hello` with token from `localStorage['cabo:token:'+code]`, stores token from `welcome`, auto-reconnects with backoff.
+- After `welcome` on a create, strip `?create=1` with `history.replaceState`; the share link is always `/r/CODE`.
 - `Home.tsx` — name input (remembered in localStorage), "Create room" (generates code from `CODE_ALPHABET`, navigates to `/r/CODE?create=1`; on `taken` error regenerates), "Join" with code input. Short 3-line pitch of the game.
 - `Lobby.tsx` — share link + copy button, code in big letters, player list with host badge, Start (host only, enabled at 2–4).
 - `Table.tsx` — the game table per spec layout; `Card.tsx`; `PromptBar.tsx` (always says what's happening / what you can do); `HowToPlay.tsx` (modal, openable anytime); `RoundEnd.tsx` (all hands + score notes + totals; host "Next round"); `GameEnd.tsx` (winner(s), final scores, host "Play again").
