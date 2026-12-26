@@ -1,0 +1,82 @@
+.lobby-head {
+  text-align: center;
+}
+.lobby-code {
+  font-family: var(--font-display);
+  font-size: 4rem;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  line-height: 1.1;
+  margin-right: -0.18em; /* balance trailing letter-spacing */
+  text-shadow: 0 3px 0 var(--felt-dark);
+}
+
+.lobby-share {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding: var(--s1) var(--s1) var(--s1) var(--s4);
+  border-radius: var(--r-pill);
+  background: rgb(0 0 0 / 0.22);
+}
+.lobby-link {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: var(--fs-sm);
+  color: var(--on-felt-soft);
+  user-select: all;
+}
+.lobby-tip {
+  margin-top: var(--s2);
+  font-size: var(--fs-sm);
+  text-align: center;
+}
+
+.lobby-players-head {
+  justify-content: space-between;
+}
+.lobby-players {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.lobby-player {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 52px;
+  border-top: 1px solid var(--cream-dark);
+}
+.lobby-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lobby-empty {
+  color: var(--ink-soft);
+  font-style: italic;
+  font-size: var(--fs-sm);
+}
+.lobby-remove {
+  margin-left: auto;
+  background: transparent;
+  color: var(--accent-dark);
+  border-color: currentColor;
+}
+
+.lobby-wait {
+  text-align: center;
+  color: var(--on-felt-soft);
+  animation: lobby-breathe 2.4s ease-in-out infinite;
+}
+@keyframes lobby-breathe {
+  50% {
+    opacity: 0.6;
+  }
+}

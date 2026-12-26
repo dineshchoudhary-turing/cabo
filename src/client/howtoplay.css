@@ -1,0 +1,96 @@
+/* HowToPlay: native <dialog> reusing the .modal surface from base.css. */
+
+.howto {
+  border: none;
+  margin: auto auto var(--s3);
+  max-height: calc(100dvh - 2 * var(--s3));
+  width: calc(100% - 2 * var(--s3));
+  overscroll-behavior: contain;
+}
+@media (min-width: 600px) {
+  .howto {
+    margin: auto;
+  }
+}
+.howto::backdrop {
+  background: rgb(0 0 0 / 0.55);
+}
+
+.howto-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+}
+.howto-x {
+  color: var(--ink);
+  font-size: var(--fs-lg);
+}
+.howto-x:hover {
+  background: var(--cream-dark);
+}
+
+.howto-section {
+  padding: var(--s4) 0;
+  border-bottom: 1px solid var(--cream-dark);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.howto-section:last-of-type {
+  border-bottom: none;
+  margin-bottom: var(--s3);
+}
+.howto-section h3 {
+  font-size: var(--fs-md);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--felt);
+}
+
+.howto-cards {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.howto-flow > span {
+  font-size: var(--fs-lg);
+  font-weight: 800;
+  color: var(--ink-soft);
+}
+
+.howto-steps,
+.howto-score {
+  margin: 0;
+  padding-left: var(--s5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.howto-score .howto-cards {
+  margin-top: var(--s2);
+}
+
+.howto-powers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+.howto-power {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.howto-soft {
+  display: block;
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}
+.howto-power > .howto-cards {
+  flex: none;
+  flex-wrap: nowrap;
+}

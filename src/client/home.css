@@ -1,0 +1,79 @@
+.home {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+}
+
+.home-hero {
+  text-align: center;
+  padding-top: var(--s4);
+}
+.home-hero h1 {
+  font-size: 3.5rem;
+  text-shadow: 0 3px 0 var(--felt-dark);
+}
+.home-pitch {
+  max-width: 32ch;
+  margin: var(--s3) auto 0;
+  color: var(--on-felt-soft);
+  font-size: var(--fs-md);
+}
+.home-pitch strong {
+  color: var(--on-felt);
+}
+
+.home-fan {
+  display: flex;
+  justify-content: center;
+  height: 110px;
+  margin-bottom: var(--s3);
+}
+.home-fan .card {
+  margin: 0 -10px;
+  transform-origin: 50% 120%;
+}
+.home-fan .card:nth-child(1) {
+  transform: rotate(-18deg);
+}
+.home-fan .card:nth-child(2) {
+  transform: rotate(-6deg) translateY(-6px);
+}
+.home-fan .card:nth-child(3) {
+  transform: rotate(6deg) translateY(-6px);
+}
+.home-fan .card:nth-child(4) {
+  transform: rotate(18deg);
+}
+
+.home-or {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  color: var(--ink-soft);
+  font-size: var(--fs-sm);
+}
+.home-or::before,
+.home-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--cream-dark);
+}
+
+.home-code {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+.home-hint {
+  text-align: center;
+  font-size: var(--fs-sm);
+}
+
+.home-footer {
+  text-align: center;
+}
