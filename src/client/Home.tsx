@@ -15,15 +15,20 @@ export const cleanCode = (s: string) => {
   return [...(u.split('/R/')[1] ?? u)].filter(c => CODE_ALPHABET.includes(c)).join('').slice(0, CODE_LENGTH)
 }
 
+const ADJ = ['Lucky', 'Sly', 'Quiet', 'Bold', 'Sharp', 'Calm', 'Swift', 'Clever', 'Brave', 'Witty']
+const ANIMAL = ['Otter', 'Fox', 'Owl', 'Panda', 'Tiger', 'Heron', 'Lynx', 'Raven', 'Koala', 'Badger']
+const pick = (a: string[]) => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length]
+/** Everyone starts with a name so nobody is blocked by an empty field ("Lucky Otter"; max 13 chars). */
+export const randomName = () => `${pick(ADJ)} ${pick(ANIMAL)}`
+
 /**
  * Landing page. With `joinCode` (someone opened a share link without a saved name) it only asks for a name.
  * Navigation is a full page load: the room route reads everything from the URL + localStorage.
  */
 export function Home({ joinCode }: { joinCode?: string }) {
-  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
+  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) || randomName())
   const [code, setCode] = useState(joinCode ?? '')
-  const trimmed = name.trim()
-  const nameOk = trimmed.length >= 1 && trimmed.length <= 16
+  const trimmed = name.trim() || randomName() // cleared field → still play under a random name
 
   function go(path: string) {
     localStorage.setItem(NAME_KEY, trimmed)
@@ -31,7 +36,7 @@ export function Home({ joinCode }: { joinCode?: string }) {
   }
   function join(e: FormEvent) {
     e.preventDefault()
-    if (nameOk && code.length === CODE_LENGTH) go(`/r/${code}`)
+    if (code.length === CODE_LENGTH) go(`/r/${code}`)
   }
 
   return (
@@ -40,15 +45,15 @@ export function Home({ joinCode }: { joinCode?: string }) {
       <form className="stack" onSubmit={join}>
         <div className="field">
           <label htmlFor="name">Name</label>
-          <input id="name" className="input" value={name} onChange={e => setName(e.target.value)} maxLength={16} autoComplete="nickname" autoFocus={!name} />
+          <input id="name" className="input" value={name} onChange={e => setName(e.target.value)} maxLength={16} autoComplete="nickname" onFocus={e => e.target.select()} />
         </div>
         {joinCode ? (
-          <button className="btn btn-primary btn-block" disabled={!nameOk}>
+          <button className="btn btn-primary btn-block">
             Join {joinCode}
           </button>
         ) : (
           <>
-            <button type="button" className="btn btn-primary btn-block" disabled={!nameOk} onClick={() => go(`/r/${newCode()}?create=1`)}>
+            <button type="button" className="btn btn-primary btn-block" onClick={() => go(`/r/${newCode()}?create=1`)}>
               New game
             </button>
             <div className="field home-join">
@@ -64,7 +69,7 @@ export function Home({ joinCode }: { joinCode?: string }) {
                   autoComplete="off"
                   spellCheck={false}
                 />
-                <button className="btn btn-secondary" disabled={!nameOk || code.length !== CODE_LENGTH}>
+                <button className="btn btn-secondary" disabled={code.length !== CODE_LENGTH}>
                   Join
                 </button>
               </div>

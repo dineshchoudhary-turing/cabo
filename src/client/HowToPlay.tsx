@@ -53,7 +53,6 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <li>Take the top discard and put it in place of one of your cards. It stays face up.</li>
           <li>Call Cabo.</li>
         </ol>
-        <p>You can replace 2 or more cards at once if they all have the same value. If they don’t, they flip face up and you keep the new card too.</p>
       </Section>
 
       <Section title="Powers">

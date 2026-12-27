@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { cardName, cardValue, powerOf, type Action, type Card as CardCode, type ClientMsg, type GameView, type PlayerView, type RoomView } from '../shared/protocol'
+import { cardName, powerOf, type Action, type Card as CardCode, type ClientMsg, type GameView, type PlayerView, type RoomView } from '../shared/protocol'
 import { Card } from './Card'
 import { RulesButton } from './HowToPlay'
 import { hasTarget, POWER_LABEL, PromptBar, promptFor, type Mode } from './PromptBar'
@@ -89,8 +89,9 @@ export function Table({ room, send, reconnecting }: { room: RoomView; send: (m: 
 
   const power = myTurn && t.step === 'power' && hasTarget(g, room.you, t.power) ? t.power : null
   const choosing = myTurn && mode !== 'idle'
+  const placing = myTurn && t.step === 'drawn'
   /** Choosing a target: every card that can't be tapped is dimmed. */
-  const targeting = peeking || choosing || power !== null
+  const targeting = peeking || choosing || placing || power !== null
 
   /** Click handler for one of my slots, or undefined when tapping it isn't legal right now. */
   function mySlotClick(i: number): (() => void) | undefined {
@@ -103,7 +104,9 @@ export function Table({ room, send, reconnecting }: { room: RoomView; send: (m: 
         act({ t: 'initialPeek', slots: [sel[0], i] })
       }
     }
-    if (choosing) return () => setSel(sel.includes(i) ? sel.filter(x => x !== i) : [...sel, i])
+    // Two-tap turns: a tap replaces that one card (multi-card match replace is engine-only, not offered in the UI).
+    if (choosing) return () => act({ t: 'takeDiscard', slots: [i] })
+    if (placing) return () => act({ t: 'exchange', slots: [i] })
     if (power === 'peek') return me.hand[i].faceUp ? undefined : () => act({ t: 'usePower', target: { power: 'peek', slot: i } })
     if (power === 'swap') return () => setSel(sel[0] === i ? [] : [i])
   }
@@ -115,9 +118,7 @@ export function Table({ room, send, reconnecting }: { room: RoomView; send: (m: 
       return () => act({ t: 'usePower', target: { power: 'swap', mySlot: sel[0], player: p.id, theirSlot: j } })
   }
 
-  const mismatch =
-    choosing && !!me && sel.length >= 2 && sel.every(i => me.hand[i].faceUp) && new Set(sel.map(i => cardValue(me.hand[i].card!))).size > 1
-  const prompt = promptFor(room, mode, sel.length, mismatch)
+  const prompt = promptFor(room, mode, sel.length)
   const spoken = reveals.visible
     .map(v => `${v.player === room.you ? 'Your' : `${g.players.find(p => p.id === v.player)?.name}’s`} card ${v.slot + 1} is ${cardName(v.card)}.`)
     .join(' ')
@@ -126,16 +127,10 @@ export function Table({ room, send, reconnecting }: { room: RoomView; send: (m: 
   const take = () => setMode('takeDiscard')
   let actions: ReactNode = null
   if (choosing) {
-    const slots = [...sel].sort((a, b) => a - b)
     actions = (
-      <>
-        <button className="btn btn-secondary" onClick={() => setMode('idle')}>
-          Cancel
-        </button>
-        <button className="btn btn-primary" disabled={!sel.length} onClick={() => act(mode === 'exchange' ? { t: 'exchange', slots } : { t: 'takeDiscard', slots })}>
-          {sel.length > 1 ? `Replace ${sel.length}` : 'Replace'}
-        </button>
-      </>
+      <button className="btn btn-secondary" onClick={() => setMode('idle')}>
+        Cancel
+      </button>
     )
   } else if (myTurn && t.step === 'start') {
     actions = (
@@ -164,14 +159,9 @@ export function Table({ room, send, reconnecting }: { room: RoomView; send: (m: 
     const pw = powerOf(t.card)
     const usable = pw && hasTarget(g, room.you, pw)
     actions = (
-      <>
-        <button className="btn btn-secondary" onClick={() => setMode('exchange')}>
-          Keep
-        </button>
-        <button className={`btn ${usable ? 'btn-primary' : 'btn-secondary'}`} onClick={() => act({ t: 'discardDrawn' })}>
-          {usable ? `Use ${POWER_LABEL[pw]}` : 'Discard'}
-        </button>
-      </>
+      <button className="btn btn-secondary" onClick={() => act({ t: 'discardDrawn' })}>
+        {usable ? `Discard and use ${POWER_LABEL[pw]}` : 'Discard'}
+      </button>
     )
   } else if (myTurn && t.step === 'power') {
     actions = (
@@ -298,7 +288,7 @@ export function Table({ room, send, reconnecting }: { room: RoomView; send: (m: 
                   size="hand"
                   card={s.faceUp ? s.card : (seen ?? null)}
                   label={`Your card ${i + 1}${isHl(me.id, i) ? ', last move' : ''}`}
-                  selected={onClick && (peeking || choosing || power === 'swap') ? sel.includes(i) : undefined}
+                  selected={onClick && (peeking || power === 'swap') ? sel.includes(i) : undefined}
                   highlighted={isHl(me.id, i)}
                   revealed={seen !== undefined}
                   disabled={targeting && !onClick}

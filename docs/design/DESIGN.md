@@ -403,15 +403,11 @@ Use the typographic apostrophe (’) in the UI strings. Show cards with `cardNam
 | my last turn, start | `Your last turn` | — | **`Draw`** · `Take 9♦` |
 | … empty discard | (same) | — | drop `Take` |
 | … deck empty, start | (same) | `Deck is empty. The round ends after this turn.` | (same) |
-| drawn, J/Q with target | `You drew J♣` | `Swap: trade one of your cards with another player’s. Neither is shown.` | `Keep` · **`Use Swap`** |
-| drawn, 7/8 with target | `You drew 7♥` | `Peek: look at one of your cards.` | `Keep` · **`Use Peek`** |
-| drawn, 9/10 with target | `You drew 9♦` | `Spy: look at one of another player’s cards.` | `Keep` · **`Use Spy`** |
-| drawn, power but no target | `You drew J♣` | `Worth 11. Its power can’t be used now.` | `Keep` · `Discard` |
-| drawn, red King | `You drew K♥` | `Worth 0, the best card.` | `Keep` · `Discard` |
-| drawn, black King | `You drew K♠` | `Worth 13, the worst card.` | `Keep` · `Discard` |
-| drawn, other | `You drew 4♠` | `Worth 4.` | `Keep` · `Discard` |
-| replacing (after Keep or Take) | `Tap the cards to replace` | `More than one only if they match.` | `Cancel` · **`Replace`** / **`Replace 2`** (disabled at 0 selected) |
-| replacing, ≥2 selected with different values | (same) | `They don’t match: they’ll flip face up and you keep both.` | (same) |
+| drawn, power with target | `You drew J♣` | `Tap one of your cards to swap it in, or discard it to use Swap: trade a card with another player, unseen.` (Peek/Spy likewise) | `Discard and use Swap` |
+| drawn, other | `You drew 4♠` | `Worth 4. Tap one of your cards to swap it in, or discard it.` (0 → `Worth 0, the best card.`, 13 → `Worth 13, the worst card.`) | `Discard` |
+| replacing after Take | `Tap the card to replace` | `9♦ takes its place.` | `Cancel` |
+
+Two-tap turns: while a drawn card is held, tapping one of your cards replaces it immediately; after `Take`, the same. Replacing several matching cards at once is supported by the engine but deliberately not offered in the UI.
 | power: peek | `Peek: tap one of your cards` | — | `Skip` |
 | power: spy | `Spy: tap another player’s card` | — | `Skip` |
 | power: swap, none selected | `Swap: tap one of your cards` | `Then one of theirs. Neither is shown.` | `Skip` |

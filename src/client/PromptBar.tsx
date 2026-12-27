@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { cardName, cardValue, powerOf, type GameView, type Power, type RoomView } from '../shared/protocol'
 
-/** Local table mode while it's my turn: choosing slots to replace with the discard or my drawn card. */
-export type Mode = 'idle' | 'takeDiscard' | 'exchange'
+/** Local table mode while it's my turn: 'takeDiscard' = choosing which card the top discard replaces. */
+export type Mode = 'idle' | 'takeDiscard'
 
 export const POWER_LABEL: Record<Power, string> = { peek: 'Peek', spy: 'Spy', swap: 'Swap' }
 
@@ -19,8 +19,8 @@ const list = (names: string[]) => (names.length <= 1 ? names.join('') : `${names
 
 const POWER_DETAIL: Record<Power, string> = {
   peek: 'Peek: look at one of your cards.',
-  spy: 'Spy: look at one of another player’s cards.',
-  swap: 'Swap: trade one of your cards with another player’s. Neither is shown.',
+  spy: 'Spy: look at another player’s card.',
+  swap: 'Swap: trade a card with another player, unseen.',
 }
 const ING: Record<Power, string> = { peek: 'peeking', spy: 'spying', swap: 'swapping' }
 const NOTHING: Record<Power, string> = { peek: 'Nothing to peek', spy: 'Nothing to spy on', swap: 'Nothing to swap with' }
@@ -31,8 +31,7 @@ export interface Prompt {
   text?: string
 }
 
-/** `mismatch`: 2+ selected cards are all face up and their values differ (face-down values aren't known here). */
-export function promptFor(room: RoomView, mode: Mode, selected: number, mismatch = false): Prompt {
+export function promptFor(room: RoomView, mode: Mode, selected: number): Prompt {
   const g = room.game!
   const me = g.players.find(p => p.id === room.you)
   if (!me || me.left) return { title: 'You were removed', text: 'You can still watch.' }
@@ -43,11 +42,11 @@ export function promptFor(room: RoomView, mode: Mode, selected: number, mismatch
     return { title: waiting.length ? `Waiting for ${list(waiting)}` : 'Starting…' }
   }
 
-  const p = turnPrompt(room, mode, selected, mismatch)
+  const p = turnPrompt(room, mode, selected)
   return { ...p, text: p.text ?? (g.deckOut ? 'Deck is empty. The round ends after this turn.' : undefined) }
 }
 
-function turnPrompt(room: RoomView, mode: Mode, selected: number, mismatch: boolean): Prompt {
+function turnPrompt(room: RoomView, mode: Mode, selected: number): Prompt {
   const g = room.game!
   const cur = g.players[g.current]
   const t = g.turn
@@ -59,22 +58,17 @@ function turnPrompt(room: RoomView, mode: Mode, selected: number, mismatch: bool
     return { title: g.caboBy !== null ? `${cur.name}’s last turn` : `${cur.name}’s turn` }
   }
 
-  if (mode !== 'idle')
-    return {
-      title: 'Tap the cards to replace',
-      text: mismatch ? 'They don’t match: they’ll flip face up and you keep both.' : 'More than one only if they match.',
-    }
+  if (mode !== 'idle') return { title: 'Tap the card to replace', text: `${cardName(g.discardTop!)} takes its place.` }
   if (t.step === 'start') return { title: g.caboBy !== null ? 'Your last turn' : 'Your turn' }
   if (t.step === 'drawn') {
     const c = t.card!
     const pw = powerOf(c)
     const v = cardValue(c)
     const title = `You drew ${cardName(c)}`
-    if (pw && hasTarget(g, room.you, pw)) return { title, text: POWER_DETAIL[pw] }
-    if (pw) return { title, text: `Worth ${v}. Its power can’t be used now.` }
-    if (v === 0) return { title, text: 'Worth 0, the best card.' }
-    if (v === 13) return { title, text: 'Worth 13, the worst card.' }
-    return { title, text: `Worth ${v}.` }
+    const swapIn = 'Tap one of your cards to swap it in'
+    if (pw && hasTarget(g, room.you, pw)) return { title, text: `${swapIn}, or discard it to use ${POWER_DETAIL[pw]}` }
+    const worth = v === 0 ? 'Worth 0, the best card.' : v === 13 ? 'Worth 13, the worst card.' : `Worth ${v}.`
+    return { title, text: `${worth} ${swapIn}, or discard it.` }
   }
   if (!hasTarget(g, room.you, t.power)) return { title: NOTHING[t.power] }
   if (t.power === 'peek') return { title: 'Peek: tap one of your cards' }
