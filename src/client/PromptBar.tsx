@@ -87,7 +87,8 @@ export function PromptBar({ title, text, event, spoken, children }: Prompt & { e
   return (
     <section className="table-dock">
       <div role="status" aria-live="polite">
-        {event && <p className="meta prompt-event">{event}</p>}
+        {/* Always rendered so the title doesn't jump when the event line comes and goes. */}
+        <p className="meta prompt-event">{event || '\u00a0'}</p>
         <h2 className="prompt-title">{title}</h2>
         {text && <p className="prompt-text">{text}</p>}
         {spoken && <p className="visually-hidden">{spoken}</p>}
