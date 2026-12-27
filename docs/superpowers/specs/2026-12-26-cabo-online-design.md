@@ -42,7 +42,7 @@ User picked the cheapest/free option → approach 2.
 
 Official 2nd edition (Bezier Games, 2019), with two calls marked.
 
-**Deck:** 52 cards: two 0s, four each of 1–12, two 13s.
+**Deck:** a standard 52-card deck. Values: Ace = 1, 2–10 face value, Jack = 11, Queen = 12, red King = 0, black King = 13 (so: two 0s, four each of 1–12, two 13s). All rules below use these values.
 Powers: 7–8 **Peek** (look at one of your own cards), 9–10 **Spy** (look at one card of another player), 11–12 **Swap** (exchange one of your cards with one of another player's, unseen; neither card is revealed).
 
 **Setup (each round):** shuffle; deal 4 face-down cards to each player in a row; flip top of deck to start the discard pile. Each player privately looks at 2 of their own cards of their choice, once — all players do this at the same time in a short "peek" phase; turns start when everyone has peeked. First round's start player is random; later rounds, the player with the lowest score in the previous round starts (tie → the tied player who comes first clockwise from the previous start player).
@@ -65,7 +65,7 @@ Powers work only when the card was drawn from the deck and immediately discarded
 **Scoring:**
 - Round score = sum of your cards.
 - Cabo caller: if their sum is the lowest (ties count), they score 0; otherwise sum + 10.
-- **Kamikaze:** a hand of exactly two 12s and two 13s (and nothing else) scores 0 and every other player scores 50 for the round (overrides the Cabo rule for that round).
+- **Kamikaze:** a hand of exactly two 12s and two 13s (two Queens and two black Kings, and nothing else) scores 0 and every other player scores 50 for the round (overrides the Cabo rule for that round).
 - Running total across rounds. If a total lands on exactly 100, it resets to 50 — once per player per game.
 - Game ends when any total is over 100. Lowest total wins; tie → lower score in the last round.
 

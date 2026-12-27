@@ -1,19 +1,21 @@
 /* HowToPlay: native <dialog> reusing the .modal surface from base.css. */
 
 .howto {
-  border: none;
   margin: auto auto var(--s3);
   max-height: calc(100dvh - 2 * var(--s3));
   width: calc(100% - 2 * var(--s3));
   overscroll-behavior: contain;
+  line-height: 1.5;
+  font-size: 15px;
 }
 @media (min-width: 600px) {
   .howto {
     margin: auto;
+    padding: var(--s6);
   }
 }
 .howto::backdrop {
-  background: rgb(0 0 0 / 0.55);
+  background: rgb(3 12 10 / 0.6);
 }
 
 .howto-top {
@@ -21,43 +23,43 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--s3);
+  padding-bottom: var(--s2);
 }
 .howto-x {
-  color: var(--ink);
   font-size: var(--fs-lg);
+  padding: 0;
 }
-.howto-x:hover {
-  background: var(--cream-dark);
+
+.howto b {
+  color: var(--ivory);
+  font-weight: 700;
 }
 
 .howto-section {
-  padding: var(--s4) 0;
-  border-bottom: 1px solid var(--cream-dark);
+  padding: var(--s4) 0 var(--s5);
+  border-top: 1px solid var(--hair-soft);
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
+  gap: var(--s3);
 }
 .howto-section:last-of-type {
-  border-bottom: none;
   margin-bottom: var(--s3);
 }
 .howto-section h3 {
-  font-size: var(--fs-md);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--felt);
+  font-size: var(--fs-xl);
+  color: var(--brass-hi);
 }
 
 .howto-cards {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: var(--s2);
+  gap: 14px var(--s2);
+  padding-bottom: 6px; /* value tags hang below */
 }
 .howto-flow > span {
   font-size: var(--fs-lg);
-  font-weight: 800;
-  color: var(--ink-soft);
+  color: var(--brass);
 }
 
 .howto-steps,
@@ -66,10 +68,15 @@
   padding-left: var(--s5);
   display: flex;
   flex-direction: column;
-  gap: var(--s2);
+  gap: var(--s3);
+}
+.howto-steps li::marker,
+.howto-score li::marker {
+  color: var(--brass);
+  font-family: var(--font-display);
 }
 .howto-score .howto-cards {
-  margin-top: var(--s2);
+  margin-top: var(--s3);
 }
 
 .howto-powers {
@@ -78,17 +85,17 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
+  gap: var(--s4);
 }
 .howto-power {
   display: flex;
   align-items: center;
-  gap: var(--s3);
+  gap: var(--s4);
 }
 .howto-soft {
   display: block;
-  color: var(--ink-soft);
-  font-size: var(--fs-sm);
+  color: var(--muted);
+  font-size: var(--fs-md);
 }
 .howto-power > .howto-cards {
   flex: none;

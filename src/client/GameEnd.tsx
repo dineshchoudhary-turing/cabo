@@ -20,7 +20,7 @@ export function GameEnd({ room, send }: { room: RoomView; send: (m: ClientMsg) =
   return (
     <main className="screen stack-lg results">
       <header className="results-head gameend-hero">
-        <p className="eyebrow muted">Game over</p>
+        <p className="muted">Game over</p>
         <h1 className="gameend-title">{title}</h1>
         <p className="muted">{why}</p>
       </header>
@@ -32,8 +32,8 @@ export function GameEnd({ room, send }: { room: RoomView; send: (m: ClientMsg) =
             <li key={p.id} className={`gameend-player${g.winners.includes(p.id) ? ' is-winner' : ''}${p.left ? ' is-left' : ''}`}>
               <span className="gameend-name">{p.name}</span>
               {p.id === room.you && <span className="badge badge-you">You</span>}
-              {g.winners.includes(p.id) && <span className="badge badge-host">Winner</span>}
-              {p.left && <span className="badge gameend-left">Left</span>}
+              {g.winners.includes(p.id) && <span className="badge badge-turn">Winner</span>}
+              {p.left && <span className="badge">Left</span>}
               <span className="gameend-total">{p.total}</span>
             </li>
           ))}
@@ -42,7 +42,7 @@ export function GameEnd({ room, send }: { room: RoomView; send: (m: ClientMsg) =
         {rounds > 0 && (
           <div className="gameend-history">
             <table>
-              <caption className="eyebrow muted gameend-history-title">Points per round</caption>
+              <caption className="gameend-history-title">Points per round</caption>
               <thead>
                 <tr>
                   <th scope="col">Round</th>

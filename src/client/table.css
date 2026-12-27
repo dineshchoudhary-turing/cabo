@@ -2,12 +2,12 @@
 
 .table {
   width: 100%;
-  max-width: 980px;
+  max-width: 560px;
   margin: 0 auto;
-  padding: 0 var(--s3) var(--s7);
+  padding: 0 18px var(--s6);
   display: flex;
   flex-direction: column;
-  gap: var(--s3);
+  gap: 10px;
 }
 
 /* ---------- prompt bar ---------- */
@@ -16,49 +16,49 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  margin: 0 calc(-1 * var(--s3));
-  padding: var(--s3) 60px var(--s3) var(--s4); /* right: room for the fixed "?" button */
-  min-height: 60px;
-  background: rgb(15 63 39 / 0.94);
-  border-bottom: 1px solid rgb(255 255 255 / 0.08);
-  box-shadow: var(--shadow-1);
+  /* Full-bleed bar; text lines up with the table column. Right: room for the fixed "?" button. */
+  margin: 0 calc(50% - 50vw);
+  padding: 14px max(64px, calc(50vw - 50% + 18px)) var(--s3) calc(50vw - 50% + 18px);
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--hair);
 }
 .banner ~ .table .prompt-bar {
-  top: 41px;
+  top: 36px;
 }
-.prompt-bar.is-mine {
-  box-shadow: inset 5px 0 0 var(--gold), var(--shadow-1);
+.prompt-title {
+  font-family: var(--font-display);
+  font-size: var(--fs-2xl);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ivory);
 }
 .prompt-text {
-  font-weight: 700;
+  margin-top: var(--s1);
   font-size: var(--fs-md);
-  line-height: 1.3;
+  color: var(--muted);
 }
-.prompt-bar.is-mine .prompt-text {
-  color: var(--gold);
-}
-.prompt-sub {
+.prompt-hint {
   margin-top: 2px;
   font-size: var(--fs-sm);
-  color: var(--on-felt-soft);
+  color: rgb(201 191 166 / 0.7);
 }
 .prompt-reveal {
   display: flex;
   align-items: center;
-  gap: var(--s2);
-  margin-top: var(--s2);
+  gap: var(--s3);
+  margin-top: var(--s3);
   padding: var(--s1) var(--s1) var(--s1) var(--s3);
-  border-radius: var(--r-md);
-  background: var(--cream);
-  color: var(--ink);
-  font-size: var(--fs-sm);
+  border-radius: var(--r);
+  background: rgb(4 18 15 / 0.5);
+  box-shadow: inset 0 0 0 1px var(--brass);
+  color: var(--ivory);
+  font-size: var(--fs-md);
   font-weight: 600;
 }
 .prompt-reveal p {
   flex: 1;
-}
-.prompt-reveal .btn:focus-visible {
-  outline-color: var(--ink);
 }
 
 /* ---------- info row, scores, cabo ---------- */
@@ -67,140 +67,159 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  font-size: var(--fs-sm);
+}
+.table-scores {
+  padding: var(--s4);
 }
 .table-scores table {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
+  font-variant-numeric: tabular-nums;
 }
 .table-scores th,
 .table-scores td {
-  padding: var(--s1) var(--s2);
+  padding: var(--s2);
   text-align: left;
-  border-bottom: 1px solid rgb(255 255 255 / 0.1);
+  border-bottom: 1px solid var(--hair-soft);
 }
 .table-scores thead th {
-  color: var(--on-felt-soft);
-  font-size: var(--fs-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+  font-weight: 600;
 }
-.table-scores td:last-child {
-  font-weight: 800;
-  text-align: right;
+.table-scores tbody th {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: var(--fs-base);
+  color: var(--ivory);
 }
+.table-scores td:last-child,
 .table-scores thead th:last-child {
   text-align: right;
 }
+.table-scores td:last-child {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: var(--fs-lg);
+  color: var(--brass);
+}
 .table-scores-note {
-  margin-top: var(--s2);
-  font-size: var(--fs-xs);
+  margin-top: var(--s3);
+  font-size: var(--fs-sm);
 }
 
 .table-cabo {
   padding: var(--s2) var(--s3);
-  border-radius: var(--r-md);
-  background: var(--accent);
-  color: #fff;
-  font-size: var(--fs-sm);
-  font-weight: 600;
+  border-radius: var(--r);
+  background: var(--oxblood);
+  box-shadow: inset 0 0 0 1px rgb(243 234 214 / 0.15), 0 4px 14px rgb(0 0 0 / 0.3);
+  color: var(--ivory);
+  font-size: var(--fs-md);
   text-align: center;
 }
 
 /* ---------- seats ---------- */
 
 .table-opponents {
-  scroll-margin: 90px 0 110px;
+  scroll-margin: 110px 0 110px;
   display: grid;
-  gap: var(--s2);
-}
-@media (min-width: 760px) {
-  .table-opponents {
-    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-    gap: var(--s3);
-  }
 }
 
 .table-seat {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  padding: var(--s2) var(--s3) var(--s3);
-  border: 2px solid transparent;
-  border-radius: var(--r-md);
-  background: rgb(0 0 0 / 0.18);
 }
-.table-seat.is-current {
-  border-color: var(--gold);
-  background: rgb(245 197 66 / 0.08);
+.table-opponents .table-seat {
+  padding: 3px var(--s2) 6px;
+  margin: 0 calc(-1 * var(--s2));
+  border-radius: var(--r-lg);
+  transition: background-color 0.2s ease;
+}
+.table-opponents .table-seat.is-current {
+  background: rgb(4 18 15 / 0.28);
+  box-shadow: inset 0 0 0 1px var(--hair-soft);
 }
 .table-seat.is-left {
-  opacity: 0.6;
+  opacity: 0.55;
 }
 
 .table-seat-head {
   display: flex;
-  align-items: center;
-  gap: var(--s2);
-  min-height: 28px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s2);
+  min-width: 0;
 }
 .table-name {
-  font-size: var(--fs-md);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  /* Names are up to 16 characters: wrap rather than cut, so "Alexander" and "Alexandra" stay apart. */
+  overflow-wrap: anywhere;
+}
+.table-seat.is-current .table-name {
+  color: var(--brass-hi);
+  text-shadow: 0 0 14px rgb(201 164 92 / 0.55);
 }
 .table-pts {
-  margin-left: auto;
-  font-family: var(--font-display);
-  font-weight: 700;
   font-size: var(--fs-sm);
-  color: var(--on-felt-soft);
+  color: var(--brass);
   white-space: nowrap;
 }
 .table-offline {
-  font-size: var(--fs-xs);
-  color: var(--on-felt-soft);
+  font-size: var(--fs-sm);
+  color: var(--muted);
   font-style: italic;
 }
-.badge-turn {
-  background: var(--gold);
-  color: var(--ink);
-}
-.badge-cabo {
-  background: var(--accent);
-  color: #fff;
-}
-.badge-left {
-  background: var(--offline);
-  color: var(--ink);
-}
 .table-remove {
-  background: var(--cream);
-  color: var(--accent-dark);
+  min-height: 36px;
+  margin-top: var(--s1);
+  padding: 0 var(--s3);
+  font-size: var(--fs-sm);
+  box-shadow: inset 0 0 0 1px var(--hair);
+  color: var(--ivory);
+  position: relative;
 }
-.table-remove:hover {
-  background: #fff;
+/* Keep a 44px tap target while the button looks compact. */
+.table-remove::after {
+  content: '';
+  position: absolute;
+  inset: -4px 0;
 }
 .table-left-note {
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
 }
 
 .table-hand {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--s2);
-  min-height: 61px;
+  gap: 18px var(--s2);
+  padding-bottom: 6px; /* value tags hang below the cards */
 }
 .table-me .table-hand {
   justify-content: center;
-  padding-top: var(--s2); /* room for selected cards to lift */
+  gap: 20px 9px;
+  padding: 8px 0 10px; /* room for selected cards to lift and tags to hang */
 }
 
-/* Anything tappable on the table gets a soft white ring (selected = gold) so legal moves are visible on touch screens. */
-.table button.card:not(:disabled):not(.is-selected) {
-  box-shadow: 0 0 0 2px rgb(255 255 255 / 0.6), var(--shadow-1);
+/* Anything tappable on the table gets a fine brass ring (selected = brass glow + lift) so legal moves show on touch screens. */
+.table button.card:not(:disabled):not(.is-selected):not(:focus-visible) {
+  outline: 1px solid rgb(226 197 133 / 0.8);
+  outline-offset: 2px;
+}
+/* Small cards sit 6px apart: keep each ring inside its half of the gap. */
+.table button.card-sm:not(:disabled):not(.is-selected):not(:focus-visible) {
+  outline-offset: 1px;
+}
+.table button.card:focus-visible {
+  outline: 2px solid var(--brass-hi);
 }
 
 /* Restart the highlight pulse for each new event (alternating animation names re-triggers it). */
@@ -210,10 +229,10 @@
 @keyframes table-pulse {
   0%,
   100% {
-    box-shadow: var(--shadow-1);
+    box-shadow: var(--card-shadow);
   }
   50% {
-    box-shadow: 0 0 0 4px var(--gold), 0 0 18px 4px rgb(245 197 66 / 0.7);
+    box-shadow: var(--glow), var(--card-shadow);
     transform: translateY(-3px);
   }
 }
@@ -222,22 +241,44 @@
   display: flex;
   align-items: center;
   gap: var(--s1);
-  margin-left: var(--s2);
-  padding-left: var(--s3);
-  border-left: 2px dashed rgb(255 255 255 / 0.25);
+  margin-left: var(--s1);
+  padding-left: var(--s2);
+  border-left: 1px solid var(--hair);
   font-size: var(--fs-xs);
-  color: var(--on-felt-soft);
+  color: var(--muted);
 }
 .table-their-drawn .card {
   transform: rotate(8deg);
 }
 .table-using {
-  margin-left: var(--s2);
-  padding: 2px var(--s2);
-  border-radius: var(--r-pill);
+  margin-left: var(--s1);
+  padding: 1px 7px;
+  border-radius: 99px;
   color: #fff;
   font-size: var(--fs-xs);
   font-weight: 700;
+}
+
+/* Phone: opponents are compact rows — name and points on the left, small cards on the right. */
+@media (max-width: 759px) {
+  .table-opponents .table-seat {
+    display: grid;
+    grid-template-columns: minmax(84px, 1fr) auto;
+    align-items: center;
+    column-gap: var(--s3);
+  }
+  .table-opponents .table-seat-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .table-opponents .table-hand {
+    justify-content: flex-end;
+    gap: 14px 6px;
+  }
+  /* Long hands shrink rather than squeeze the name out. */
+  .table-opponents .card-sm {
+    --w: clamp(36px, calc((100vw - 36px - 96px - var(--s3)) / var(--n, 4) - 6px), 46px);
+  }
 }
 
 /* ---------- middle: deck, drawn card, discard ---------- */
@@ -246,134 +287,164 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: var(--s4);
-  padding: var(--s3) 0 var(--s1);
+  gap: var(--s5);
 }
 .table-pile {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s1);
+  gap: 12px;
   font-size: var(--fs-xs);
-  color: var(--on-felt-soft);
+  color: var(--muted);
+}
+.table-pile .card,
+.table-empty-pile {
+  --w: 72px;
+}
+.table-middle.has-drawn {
+  gap: var(--s3);
+}
+.table-middle.has-drawn .table-pile .card,
+.table-middle.has-drawn .table-empty-pile {
+  --w: 60px;
 }
 .table-empty-pile {
-  width: 64px;
+  width: var(--w);
   aspect-ratio: 5 / 7;
-  border: 2px dashed rgb(255 255 255 / 0.3);
-  border-radius: 8px;
+  border: 1px dashed var(--hair);
+  border-radius: 5px;
 }
 .table-drawn {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--s2);
+  gap: 14px;
   max-width: 150px;
   text-align: center;
-  font-size: var(--fs-xs);
-  line-height: 1.3;
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--text);
 }
-@media (min-width: 760px) {
-  .table-drawn {
-    max-width: 220px;
-    font-size: var(--fs-sm);
-  }
+.table-drawn .card {
+  box-shadow: var(--glow), 0 10px 22px #0009;
 }
 
 .table-event {
   min-height: 1.4em;
   text-align: center;
   font-size: var(--fs-sm);
-  color: var(--on-felt-soft);
+  font-style: italic;
+  color: var(--muted);
 }
 
 /* ---------- me ---------- */
 
 .table-me {
-  max-width: 560px;
   width: 100%;
   margin: 0 auto;
+  gap: var(--s1);
   /* scrollIntoView keeps it clear of the sticky prompt bar and action dock */
-  scroll-margin: 90px 0 110px;
+  scroll-margin: 110px 0 110px;
 }
+.table-me .table-seat-head {
+  flex-wrap: nowrap;
+}
+.table-me .table-name {
+  font-size: var(--fs-xl);
+}
+.table-me .table-pts {
+  order: 9;
+  margin-left: auto;
+  font-size: var(--fs-md);
+}
+
 /* Action buttons stay reachable at the bottom of the screen on short phones. */
 .table-dock {
   position: sticky;
   bottom: 0;
   z-index: 30;
   width: 100%;
-  max-width: 560px;
   margin: calc(-1 * var(--s2)) auto 0;
-  padding: var(--s2) 0 calc(var(--s2) + env(safe-area-inset-bottom));
+  padding: var(--s3) 0 calc(var(--s3) + env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
   gap: var(--s2);
-  background: linear-gradient(to bottom, rgb(15 63 39 / 0), rgb(15 63 39 / 0.92) var(--s3));
+  background: linear-gradient(to bottom, rgb(10 36 31 / 0), rgb(10 36 31 / 0.96) 10px);
 }
 .table-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s2);
+  gap: 10px;
   justify-content: center;
 }
 .table-actions .btn {
   flex: 1 1 140px;
-  max-width: 260px;
+  padding-inline: var(--s3);
 }
 .table-warn {
   padding: var(--s2) var(--s3);
-  border-left: 4px solid var(--gold);
-  border-radius: var(--r-sm);
-  background: rgb(0 0 0 / 0.25);
-  font-size: var(--fs-sm);
-}
-.table-hint {
-  text-align: center;
-  font-size: var(--fs-sm);
+  border-left: 2px solid var(--brass);
+  background: rgb(4 18 15 / 0.45);
+  font-size: var(--fs-md);
 }
 
-/* Phone: opponents are compact rows — name/points on the left, cards on the right. */
-@media (max-width: 759px) {
+/* Desktop: wider table, seats side by side, bigger cards. */
+@media (min-width: 760px) {
+  .table {
+    max-width: 920px;
+    gap: var(--s5);
+  }
+  .table-opponents {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--s4);
+  }
   .table-opponents .table-seat {
-    display: grid;
-    grid-template-columns: 84px 1fr;
+    margin: 0;
+    padding: var(--s3) var(--s4) var(--s4);
     align-items: center;
-    column-gap: var(--s2);
-    padding: var(--s2);
+    text-align: center;
   }
   .table-opponents .table-seat-head {
-    flex-wrap: wrap;
-    align-content: center;
-    gap: 2px var(--s1);
-    min-width: 0;
+    justify-content: center;
   }
-  .table-opponents .table-name {
-    flex: 1 1 calc(100% - 18px); /* name gets the first line; badges and points wrap below */
-    min-width: 0;
-    /* Names are up to 16 characters: wrap rather than cut, so "Alexander" and "Alexandra" stay apart. */
-    white-space: normal;
-    overflow-wrap: anywhere;
+  .table-opponents .table-hand {
+    justify-content: center;
   }
-  .table-opponents .table-pts {
-    margin-left: 0;
+  .table-opponents .card-sm {
+    --w: 54px;
   }
-  .table-drawn .card-lg {
-    --w: 88px;
+  .table-pile .card,
+  .table-empty-pile {
+    --w: 100px;
+  }
+  .table-middle.has-drawn .table-pile .card,
+  .table-middle.has-drawn .table-empty-pile {
+    --w: 84px;
   }
   .table-middle {
-    padding-top: var(--s1);
+    gap: var(--s6);
   }
-  .table-opponents .table-remove {
-    padding: var(--s1) var(--s2);
+  .table-drawn {
+    max-width: 220px;
+    font-size: var(--fs-md);
   }
-}
-
-/* Desktop: bigger cards. */
-@media (min-width: 760px) {
-  .table-opponents .card-sm {
-    --w: 56px;
+  .table-drawn .card-lg {
+    --w: 120px;
+  }
+  .table-me,
+  .table-dock,
+  .table-info,
+  .table-scores,
+  .table-cabo {
+    max-width: 560px;
+    width: 100%;
+    margin-left: auto;
+    margin-right: auto;
   }
   .table-me .card-md {
-    --w: 84px;
+    --w: 96px;
+  }
+  .table-actions .btn {
+    max-width: 270px;
   }
 }

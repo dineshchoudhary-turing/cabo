@@ -1,55 +1,65 @@
 .home {
   display: flex;
   flex-direction: column;
-  gap: var(--s5);
+  gap: var(--s6);
+  max-width: 420px;
+  padding-top: var(--s6);
 }
 
 .home-hero {
   text-align: center;
-  padding-top: var(--s4);
 }
 .home-hero h1 {
-  font-size: 3.5rem;
-  text-shadow: 0 3px 0 var(--felt-dark);
+  font-size: clamp(3.5rem, 18vw, 4.75rem);
+  letter-spacing: -0.01em;
+  line-height: 1;
 }
 .home-pitch {
-  max-width: 32ch;
+  max-width: 30ch;
   margin: var(--s3) auto 0;
-  color: var(--on-felt-soft);
-  font-size: var(--fs-md);
-}
-.home-pitch strong {
-  color: var(--on-felt);
+  color: var(--muted);
+  font-size: var(--fs-base);
 }
 
 .home-fan {
-  display: flex;
-  justify-content: center;
-  height: 110px;
-  margin-bottom: var(--s3);
+  position: relative;
+  height: 150px;
+  width: 260px;
+  margin: 0 auto var(--s5);
 }
 .home-fan .card {
-  margin: 0 -10px;
-  transform-origin: 50% 120%;
+  position: absolute;
+  left: calc(50% - 37px);
+  bottom: 0;
+  transform-origin: 50% 190%;
+  box-shadow: 0 6px 16px #0008;
 }
 .home-fan .card:nth-child(1) {
-  transform: rotate(-18deg);
+  transform: rotate(-21deg);
 }
 .home-fan .card:nth-child(2) {
-  transform: rotate(-6deg) translateY(-6px);
+  transform: rotate(-7deg);
 }
 .home-fan .card:nth-child(3) {
-  transform: rotate(6deg) translateY(-6px);
+  transform: rotate(7deg);
 }
 .home-fan .card:nth-child(4) {
-  transform: rotate(18deg);
+  transform: rotate(21deg);
+}
+/* The hero is about the cards, not the rules. */
+.home-fan .card-tag {
+  display: none;
+}
+
+.home-form {
+  gap: var(--s5);
 }
 
 .home-or {
   display: flex;
   align-items: center;
   gap: var(--s3);
-  color: var(--ink-soft);
+  color: var(--muted);
   font-size: var(--fs-sm);
 }
 .home-or::before,
@@ -57,21 +67,29 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--cream-dark);
+  background: var(--hair);
 }
 
 .home-code {
   flex: 1;
   min-width: 0;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 600;
+  font-size: 22px;
   letter-spacing: 0.3em;
   text-transform: uppercase;
+}
+.home-code::placeholder {
+  letter-spacing: 0.3em;
+}
+.home-form .row .btn {
+  flex: none;
+  min-width: 96px;
 }
 
 .home-hint {
   text-align: center;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
 }
 
 .home-footer {

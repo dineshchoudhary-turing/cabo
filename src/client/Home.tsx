@@ -38,19 +38,16 @@ export function Home({ joinCode }: { joinCode?: string }) {
     <main className="screen home">
       <header className="home-hero">
         <div className="home-fan" aria-hidden>
-          <Card card={null} size="md" />
-          <Card card={0} size="md" />
-          <Card card={9} size="md" />
-          <Card card={null} size="md" />
+          <Card card="KH" size="md" />
+          <Card card="7H" size="md" />
+          <Card card="9C" size="md" />
+          <Card card="QS" size="md" />
         </div>
         <h1>Cabo</h1>
-        <p className="home-pitch">
-          Four cards, face down. Peek, spy and swap to get the <strong>lowest total</strong> — then call <strong>Cabo</strong> before
-          your friends do.
-        </p>
+        <p className="home-pitch">The memory card game: keep your hand low, then call Cabo.</p>
       </header>
 
-      <form className="panel stack" onSubmit={join}>
+      <form className="home-form stack" onSubmit={join}>
         <div className="stack-sm">
           <label htmlFor="name">Your name</label>
           <input
@@ -75,7 +72,7 @@ export function Home({ joinCode }: { joinCode?: string }) {
               Create a room
             </button>
             <div className="home-or" aria-hidden>
-              or join friends
+              or join a friend’s room
             </div>
             <div className="stack-sm">
               <label htmlFor="code">Room code</label>

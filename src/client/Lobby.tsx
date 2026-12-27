@@ -23,20 +23,20 @@ export function Lobby({ room, send }: { room: RoomView; send: (m: ClientMsg) => 
   return (
     <main className="screen stack-lg lobby">
       <header className="lobby-head">
-        <p className="eyebrow muted">Room code</p>
+        <p className="muted lobby-label">Room code</p>
         <p className="lobby-code" aria-label={`Room code ${room.code.split('').join(' ')}`}>
           {room.code}
         </p>
         <div className="lobby-share">
           <span className="lobby-link">{link}</span>
           <button className="btn btn-secondary btn-sm" onClick={copy}>
-            {copied ? 'Copied!' : 'Copy link'}
+            {copied ? 'Copied' : 'Copy link'}
           </button>
         </div>
         <p className="muted lobby-tip">Send the link to friends — they join with just a name.</p>
       </header>
 
-      <section className="panel stack-sm" aria-labelledby="players-title">
+      <section className="lobby-players-box" aria-labelledby="players-title">
         <div className="row lobby-players-head">
           <h3 id="players-title">Players</h3>
           <span className="muted">

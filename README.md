@@ -6,6 +6,8 @@ The card game Cabo (2nd edition rules) for 2–4 friends in the browser. One per
 
 The rules are in the in-game "How to play" panel (the "?" button) and in [the design spec](docs/superpowers/specs/2026-12-26-cabo-online-design.md).
 
+It uses a standard 52-card deck: Ace = 1, 2–10 at face value, Jack = 11, Queen = 12, red King = 0, black King = 13. Cards match by value, so two red Kings match but a red and a black King don't. Card art lives in `public/cards/` (`QH.svg`, `10S.svg`, …, plus `back.svg`).
+
 ## Play locally
 
 ```sh
@@ -44,6 +46,11 @@ src/shared/protocol.ts   shared types: actions, game state, views, WebSocket mes
 src/game/engine.ts       pure rules engine (+ engine.test.ts)
 worker/                  Worker entry (index.ts), Room Durable Object (room.ts), room logic (lobby.ts + tests)
 src/client/              React app: Home, Lobby, Table, RoundEnd, GameEnd, HowToPlay; /dev fixture gallery
+public/cards/            card faces (one SVG per card code) and back.svg
 e2e/                     bots.mjs soak test and screenshots
 docs/superpowers/        design spec and implementation plan
 ```
+
+## Credits
+
+Card faces: public-domain (CC0) designs by Adrian Kennard via github.com/letele/playing-cards

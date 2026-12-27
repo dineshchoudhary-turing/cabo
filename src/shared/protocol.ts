@@ -1,18 +1,46 @@
 // Shared contract between the rules engine, the Durable Object server and the React client.
 // Spec: docs/superpowers/specs/2026-12-26-cabo-online-design.md
 
-/** Card value 0–13. Deck: two 0s, four each of 1–12, two 13s. */
-export type Card = number
+export type Suit = 'S' | 'H' | 'D' | 'C'
+export type Rank = 'A' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9' | '10' | 'J' | 'Q' | 'K'
+export const SUITS: Suit[] = ['S', 'H', 'D', 'C']
+export const RANKS: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K']
+
+/**
+ * A real playing card from a standard 52-card deck, e.g. 'QH', '10S', 'KD'.
+ * Cabo values: A=1, 2–10 face value, J=11, Q=12, red K (H/D)=0, black K (S/C)=13
+ * → two 0s, four each of 1–12, two 13s. Compare cards by cardValue(), never by ===.
+ */
+export type Card = `${Rank}${Suit}`
 
 export type PlayerId = string
 
 export type Power = 'peek' | 'spy' | 'swap'
 
-/** 7–8 peek, 9–10 spy, 11–12 swap, else null. */
+export const cardRank = (c: Card): Rank => c.slice(0, -1) as Rank
+export const cardSuit = (c: Card): Suit => c.slice(-1) as Suit
+export const isRed = (c: Card): boolean => cardSuit(c) === 'H' || cardSuit(c) === 'D'
+
+export function cardValue(c: Card): number {
+  const r = cardRank(c)
+  if (r === 'A') return 1
+  if (r === 'J') return 11
+  if (r === 'Q') return 12
+  if (r === 'K') return isRed(c) ? 0 : 13
+  return Number(r)
+}
+
+// U+FE0E forces text (not emoji) glyphs on iOS.
+const SUIT_SYMBOL: Record<Suit, string> = { S: '♠\uFE0E', H: '♥\uFE0E', D: '♦\uFE0E', C: '♣\uFE0E' }
+/** Short display name, e.g. "Q♦", "10♠". */
+export const cardName = (c: Card): string => cardRank(c) + SUIT_SYMBOL[cardSuit(c)]
+
+/** By value: 7–8 peek, 9–10 spy, 11–12 (J, Q) swap, else null. */
 export function powerOf(card: Card): Power | null {
-  if (card === 7 || card === 8) return 'peek'
-  if (card === 9 || card === 10) return 'spy'
-  if (card === 11 || card === 12) return 'swap'
+  const v = cardValue(card)
+  if (v === 7 || v === 8) return 'peek'
+  if (v === 9 || v === 10) return 'spy'
+  if (v === 11 || v === 12) return 'swap'
   return null
 }
 

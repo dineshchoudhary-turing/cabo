@@ -1,6 +1,6 @@
 // Sample RoomViews for the dev gallery at /dev?f=<name>. Viewer is always Maya (p1) unless noted.
 // Face-down slots are { card: null }; privately known values live only in `reveals` (or turn.card for my drawn card).
-import type { Card, GameEvent, GameView, PlayerView, RoomPlayer, RoomView, RoundResult } from '../shared/protocol'
+import { cardName, cardValue, type Card, type GameEvent, type GameView, type PlayerView, type RoomPlayer, type RoomView, type RoundResult } from '../shared/protocol'
 
 const NAMES = ['Maya', 'Sam', 'Alex', 'Priya']
 const ids = ['p1', 'p2', 'p3', 'p4']
@@ -8,7 +8,7 @@ const ids = ['p1', 'p2', 'p3', 'p4']
 const roomPlayers = (n = 4, offline: string[] = []): RoomPlayer[] =>
   ids.slice(0, n).map((id, i) => ({ id, name: NAMES[i], online: !offline.includes(id) }))
 
-/** Hand shorthand: null = face down, number = face up. */
+/** Hand shorthand: null = face down, a card = face up. */
 const hand = (...cards: (Card | null)[]) => cards.map(c => ({ card: c, faceUp: c !== null }))
 const down4 = () => hand(null, null, null, null)
 
@@ -25,7 +25,7 @@ function game(extra: Partial<GameView>): GameView {
     round: 1,
     players: [0, 1, 2, 3].map(i => player(i)),
     deckCount: 34,
-    discardTop: 6,
+    discardTop: '6D',
     discardCount: 2,
     current: 0,
     startSeat: 0,
@@ -50,59 +50,59 @@ const room = (g: GameView | null, extra: Partial<RoomView> = {}): RoomView => ({
 })
 
 /** Round 2, after one finished round. */
-const midRound = () => [14, 22, 9, 31].map((total, i) => player(i, { total, history: [total], hand: i === 2 ? hand(6, null, null, null) : down4() }))
+const midRound = () => [14, 22, 9, 31].map((total, i) => player(i, { total, history: [total], hand: i === 2 ? hand('6C', null, null, null) : down4() }))
 const midEvents = () => [
   ev('Round 2 begins — Sam starts'),
   ev('Sam drew from the deck', [{ player: 'p2', slot: 2 }]),
   ev('Sam swapped a card into slot 3', [{ player: 'p2', slot: 2 }]),
-  ev('Alex took the 6 from the discard', [{ player: 'p3', slot: 0 }]),
-  ev('Priya drew and discarded a 3'),
+  ev('Alex took the 6♣ from the discard', [{ player: 'p3', slot: 0 }]),
+  ev('Priya drew and discarded the 3♥'),
 ]
 
 /** Drawn step for me: discard shows what's under the drawn card. */
 const drawnForMe = (card: Card) =>
-  room(game({ round: 2, startSeat: 1, players: midRound(), turn: { step: 'drawn', card }, discardTop: 3, events: [...midEvents(), ev('Maya drew from the deck')] }))
+  room(game({ round: 2, startSeat: 1, players: midRound(), turn: { step: 'drawn', card }, discardTop: '3H', events: [...midEvents(), ev('Maya drew from the deck')] }))
 
 /** Power step for me: the power card I just discarded is on top. */
 const powerForMe = (card: Card, power: 'peek' | 'spy' | 'swap') =>
-  room(game({ round: 2, startSeat: 1, players: midRound(), turn: { step: 'power', power }, discardTop: card, events: [...midEvents(), ev(`Maya discarded a ${card}`)] }))
+  room(game({ round: 2, startSeat: 1, players: midRound(), turn: { step: 'power', power }, discardTop: card, events: [...midEvents(), ev(`Maya discarded the ${cardName(card)}`)] }))
 
 // ---------- round results ----------
 
 function result(playerId: string, h: Card[], totalBefore: number, roundScore: number, notes: string[] = [], totalAfter = totalBefore + roundScore): RoundResult {
-  return { playerId, hand: h, handTotal: h.reduce((a, b) => a + b, 0), roundScore, notes, totalBefore, totalAfter }
+  return { playerId, hand: h, handTotal: h.reduce((a, c) => a + cardValue(c), 0), roundScore, notes, totalBefore, totalAfter }
 }
 
 // Round 3: Sam called Cabo with 10 but Maya had 7 → Sam +10. Alex lands on exactly 100 → 50.
 const caboPenaltyRound: RoundResult[] = [
-  result('p1', [1, 0, 4, 2], 30, 7, ['Lowest hand']),
-  result('p2', [2, 3, 5], 41, 20, ['Called Cabo with 10 — not lowest', '+10 Cabo penalty']),
-  result('p3', [9, 8, 12, 6], 65, 35, ['Hit 100 → reset to 50'], 50),
-  result('p4', [3, 4, 13], 48, 20),
+  result('p1', ['AS', 'KD', '4C', '2H'], 30, 7, ['Lowest hand']),
+  result('p2', ['2D', '3S', '5C'], 41, 20, ['Called Cabo with 10 — not lowest', '+10 Cabo penalty']),
+  result('p3', ['9C', '8H', 'QS', '6D'], 65, 35, ['Hit 100 → reset to 50'], 50),
+  result('p4', ['3D', '4H', 'KC'], 48, 20),
 ]
 
-// Round 2: Priya's Kamikaze (two 12s + two 13s) → she scores 0, everyone else 50.
+// Round 2: Priya's Kamikaze (two Queens + two black Kings) → she scores 0, everyone else 50.
 const kamikazeRound: RoundResult[] = [
-  result('p1', [1, 0, 4, 2], 12, 50, ['+50 from Priya’s Kamikaze']),
-  result('p2', [5, 5, 2], 18, 50, ['+50 from Priya’s Kamikaze']),
-  result('p3', [9, 1, 3, 6, 0], 25, 50, ['+50 from Priya’s Kamikaze']),
-  result('p4', [12, 12, 13, 13], 30, 0, ['Kamikaze!']),
+  result('p1', ['AH', 'KH', '4S', '2C'], 12, 50, ['+50 from Priya’s Kamikaze']),
+  result('p2', ['5H', '5S', '2S'], 18, 50, ['+50 from Priya’s Kamikaze']),
+  result('p3', ['9S', 'AC', '3C', '6H', 'KD'], 25, 50, ['+50 from Priya’s Kamikaze']),
+  result('p4', ['QH', 'QC', 'KS', 'KC'], 30, 0, ['Kamikaze!']),
 ]
 
 // Round 5, Sam wins alone; Alex goes over 100.
 const finalSingle: RoundResult[] = [
-  result('p1', [4, 6, 3], 63, 13),
-  result('p2', [0, 1, 2], 58, 0, ['Called Cabo with lowest: 0']),
-  result('p3', [11, 9, 10, 4], 76, 34),
-  result('p4', [5, 7, 2, 8], 72, 22),
+  result('p1', ['4D', '6C', '3H'], 63, 13),
+  result('p2', ['KH', 'AD', '2S'], 58, 0, ['Called Cabo with lowest: 0']),
+  result('p3', ['JD', '9C', '10H', '4S'], 76, 34),
+  result('p4', ['5D', '7S', '2H', '8D'], 72, 22),
 ]
 
 // Round 6, Maya and Alex tie on total and on last round → shared win.
 const finalShared: RoundResult[] = [
-  result('p1', [2, 3, 1], 75, 6),
-  result('p2', [13, 9, 8, 5], 79, 35),
-  result('p3', [0, 4, 2], 75, 6),
-  result('p4', [7, 6, 3, 1], 76, 17),
+  result('p1', ['2C', '3D', 'AS'], 75, 6),
+  result('p2', ['KS', '9H', '8C', '5S'], 79, 35),
+  result('p3', ['KD', '4H', '2D'], 75, 6),
+  result('p4', ['7H', '6S', '3C', 'AH'], 76, 17),
 ]
 
 /** Players + revealed hands for roundEnd/gameEnd views (all cards face up). */
@@ -127,8 +127,8 @@ export const fixtures: Record<string, RoomView> = {
       discardCount: 1,
       players: [0, 1, 2, 3].map(i => player(i, { peeked: i <= 1 })),
       reveals: [
-        { player: 'p1', slot: 0, card: 3 },
-        { player: 'p1', slot: 3, card: 10 },
+        { player: 'p1', slot: 0, card: '3C' },
+        { player: 'p1', slot: 3, card: '10D' },
       ],
       events: [ev('Round 1 begins — everyone peeks at 2 cards'), ev('Sam peeked', [{ player: 'p2', slot: 1 }, { player: 'p2', slot: 2 }]), ev('Maya peeked', [{ player: 'p1', slot: 0 }, { player: 'p1', slot: 3 }])],
     }),
@@ -136,19 +136,20 @@ export const fixtures: Record<string, RoomView> = {
 
   // ---------- turn start ----------
   'turn-mine': room(game({ deckCount: 35, discardCount: 1, events: [ev('Everyone has peeked — Maya starts')] })),
-  'turn-theirs': room(game({ current: 1, events: [ev('Everyone has peeked — Maya starts'), ev('Maya drew and discarded a 6')] })),
+  'turn-theirs': room(game({ current: 1, events: [ev('Everyone has peeked — Maya starts'), ev('Maya drew and discarded the 6♦')] })),
   'drawn-theirs': room(game({ current: 1, deckCount: 33, turn: { step: 'drawn', card: null }, events: [ev('Sam drew from the deck')] })),
 
   // ---------- drawn step (me) ----------
-  'drawn-plain': drawnForMe(4),
-  'drawn-peek': drawnForMe(7),
-  'drawn-spy': drawnForMe(9),
-  'drawn-swap': drawnForMe(11),
+  'drawn-plain': drawnForMe('4S'),
+  'drawn-peek': drawnForMe('7D'),
+  'drawn-spy': drawnForMe('9H'),
+  'drawn-swap': drawnForMe('JC'),
+  'drawn-blackking': drawnForMe('KS'),
 
   // ---------- power step (me) ----------
-  'power-peek': powerForMe(8, 'peek'),
-  'power-spy': powerForMe(10, 'spy'),
-  'power-swap': powerForMe(12, 'swap'),
+  'power-peek': powerForMe('8C', 'peek'),
+  'power-spy': powerForMe('10S', 'spy'),
+  'power-swap': powerForMe('QD', 'swap'),
   // After using Spy on Sam's slot 2: turn has passed, my reveal is still there until the next action.
   'spy-revealed': room(
     game({
@@ -156,8 +157,8 @@ export const fixtures: Record<string, RoomView> = {
       startSeat: 1,
       players: midRound(),
       current: 1,
-      discardTop: 10,
-      reveals: [{ player: 'p2', slot: 2, card: 5 }],
+      discardTop: '10S',
+      reveals: [{ player: 'p2', slot: 2, card: '5D' }],
       events: [...midEvents(), ev('Maya spied on Sam’s card', [{ player: 'p2', slot: 2 }])],
     }),
   ),
@@ -167,21 +168,21 @@ export const fixtures: Record<string, RoomView> = {
     game({
       round: 3,
       players: [
-        player(0, { hand: hand(null, 2, null, null), total: 30, history: [12, 18] }),
+        player(0, { hand: hand(null, 'KH', null, null), total: 30, history: [12, 18] }),
         player(1, { hand: hand(null, null, null), total: 41, history: [20, 21] }),
-        player(2, { hand: hand(5, null, 8, null, null, null), total: 65, history: [30, 35] }),
-        player(3, { hand: hand(null, null, 13, null), total: 48, history: [24, 24] }),
+        player(2, { hand: hand('5C', null, '8H', null, null, null), total: 65, history: [30, 35] }),
+        player(3, { hand: hand(null, null, 'KS', null), total: 48, history: [24, 24] }),
       ],
       deckCount: 12,
-      discardTop: 9,
+      discardTop: '9D',
       discardCount: 23,
       current: 2,
       startSeat: 1,
       caboBy: 1,
       turn: { step: 'drawn', card: null },
       events: [
-        ev('Priya took the 13 from the discard', [{ player: 'p4', slot: 2 }]),
-        ev('Maya took the 2 from the discard', [{ player: 'p1', slot: 1 }]),
+        ev('Priya took the K♠ from the discard', [{ player: 'p4', slot: 2 }]),
+        ev('Maya took the K♥ from the discard', [{ player: 'p1', slot: 1 }]),
         ev('Sam called Cabo!'),
         ev('Alex drew from the deck'),
       ],
@@ -198,7 +199,7 @@ export const fixtures: Record<string, RoomView> = {
       round: 3,
       players: fromResults(caboPenaltyRound, i => ({ history: [[12, 18, 7], [20, 21, 20], [30, 35, 35], [24, 24, 20]][i], resetUsed: i === 2 })),
       deckCount: 9,
-      discardTop: 4,
+      discardTop: '4D',
       discardCount: 26,
       current: 1,
       startSeat: 1,
@@ -213,7 +214,7 @@ export const fixtures: Record<string, RoomView> = {
       round: 2,
       players: fromResults(kamikazeRound, i => ({ history: [[12, 50], [18, 50], [25, 50], [30, 0]][i] })),
       deckCount: 0,
-      discardTop: 7,
+      discardTop: '7C',
       discardCount: 30,
       deckOut: true,
       lastRound: kamikazeRound,
@@ -250,9 +251,9 @@ export const fixtures: Record<string, RoomView> = {
 
 // Guest view (Sam). Priya left after round 2; Maya goes over 100 in round 4.
 const finalWithLeft: RoundResult[] = [
-  result('p1', [13, 9, 8, 11, 6], 60, 47),
-  result('p2', [1, 2], 44, 0, ['Called Cabo with the lowest hand: 0']),
-  result('p3', [4, 5, 3], 52, 12),
+  result('p1', ['KC', '9D', '8S', 'JH', '6H'], 60, 47),
+  result('p2', ['AC', '2H'], 44, 0, ['Called Cabo with the lowest hand: 0']),
+  result('p3', ['4C', '5H', '3S'], 52, 12),
 ]
 fixtures['gameEnd-left-guest'] = room(
   game({
@@ -290,34 +291,34 @@ fixtures['power-swap-cabo'] = room(
   game({
     round: 3,
     players: [
-      player(0, { hand: hand(null, 2, null, null), total: 30, history: [12, 18] }),
+      player(0, { hand: hand(null, 'KH', null, null), total: 30, history: [12, 18] }),
       player(1, { hand: hand(null, null, null), total: 41, history: [20, 21] }),
-      player(2, { hand: hand(5, null, null, null, null), total: 65, history: [30, 35] }),
-      player(3, { hand: hand(null, null, 13, null), total: 48, history: [24, 24] }),
+      player(2, { hand: hand('5C', null, null, null, null), total: 65, history: [30, 35] }),
+      player(3, { hand: hand(null, null, 'KS', null), total: 48, history: [24, 24] }),
     ],
     deckCount: 10,
-    discardTop: 11,
+    discardTop: 'JS',
     discardCount: 25,
     startSeat: 1,
     caboBy: 1,
     turn: { step: 'power', power: 'swap' },
-    events: [ev('Sam called Cabo!'), ev('Alex drew and discarded a 4'), ev('Priya drew and discarded a 1'), ev('Maya discarded an 11')],
+    events: [ev('Sam called Cabo!'), ev('Alex drew and discarded the 4♣'), ev('Priya drew and discarded the A♦'), ev('Maya discarded the J♠')],
   }),
 )
 
-// Two players; my hand grew to 7 after mismatches (one taken discard face up). I'm holding a drawn 0.
+// Two players; my hand grew to 7 after mismatches (one taken discard face up). I'm holding a drawn red King (0).
 fixtures['two-player-long-hand'] = room(
   game({
     round: 2,
     players: [
-      player(0, { hand: hand(null, null, 2, null, null, null, null), total: 18, history: [18] }),
-      player(1, { hand: hand(null, 6, 6, null, null), total: 9, history: [9] }),
+      player(0, { hand: hand(null, null, '2C', null, null, null, null), total: 18, history: [18] }),
+      player(1, { hand: hand(null, '6H', '9S', null, null), total: 9, history: [9] }),
     ],
     deckCount: 20,
-    discardTop: 8,
+    discardTop: '8H',
     discardCount: 18,
     startSeat: 1,
-    turn: { step: 'drawn', card: 0 },
+    turn: { step: 'drawn', card: 'KD' },
     events: [ev('Sam swapped 2 cards — they didn’t match', [{ player: 'p2', slot: 1 }, { player: 'p2', slot: 2 }, { player: 'p2', slot: 4 }]), ev('Maya drew from the deck')],
   }),
   { players: roomPlayers(2) },
@@ -331,11 +332,11 @@ fixtures['left-power-theirs'] = room(
     players: [...midRound().slice(0, 3), player(3, { hand: [], total: 31, left: true, history: [31] })],
     current: 1,
     deckCount: 0,
-    discardTop: 10,
+    discardTop: '10D',
     discardCount: 30,
     deckOut: true,
     turn: { step: 'power', power: 'spy' },
-    events: [...midEvents(), ev('Priya was removed by the host'), ev('Sam discarded a 10')],
+    events: [...midEvents(), ev('Priya was removed by the host'), ev('Sam discarded the 10♦')],
   }),
   { players: roomPlayers(4, ['p4']) },
 )
@@ -352,18 +353,18 @@ fixtures['peek-waiting'] = room(
   { players: roomPlayers(4, ['p3']) },
 )
 
-// Two players, Sam called Cabo, I discarded a 12: nobody I'm allowed to swap with → only Skip.
+// Two players, Sam called Cabo, I discarded a Queen: nobody I'm allowed to swap with → only Skip.
 fixtures['power-swap-nobody'] = room(
   game({
     round: 2,
     players: [player(0, { total: 18, history: [18] }), player(1, { hand: hand(null, null, null), total: 9, history: [9] })],
     deckCount: 15,
-    discardTop: 12,
+    discardTop: 'QS',
     discardCount: 22,
     startSeat: 1,
     caboBy: 1,
     turn: { step: 'power', power: 'swap' },
-    events: [ev('Sam called Cabo!'), ev('Maya discarded a 12')],
+    events: [ev('Sam called Cabo!'), ev('Maya discarded the Q♠')],
   }),
   { players: roomPlayers(2) },
 )

@@ -12,9 +12,18 @@ const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ'
 const NAMES = ['Ann', 'Ben', 'Cat', 'Dan']
 const GAME_TIMEOUT_MS = 120_000
 
-const powerOf = (c) => (c === 7 || c === 8 ? 'peek' : c === 9 || c === 10 ? 'spy' : c === 11 || c === 12 ? 'swap' : null)
+/** Copy of cardValue in src/shared/protocol.ts: 'QH' → 12, '10S' → 10, red K → 0, black K → 13. */
+const cardValue = (c) => {
+  const r = c.slice(0, -1)
+  return r === 'A' ? 1 : r === 'J' ? 11 : r === 'Q' ? 12 : r === 'K' ? ('HD'.includes(c.at(-1)) ? 0 : 13) : Number(r)
+}
+const powerOf = (c) => {
+  const v = cardValue(c)
+  return v === 7 || v === 8 ? 'peek' : v === 9 || v === 10 ? 'spy' : v === 11 || v === 12 ? 'swap' : null
+}
 const pick = (a) => a[Math.floor(Math.random() * a.length)]
 const sum = (a) => a.reduce((x, y) => x + y, 0)
+const handSum = (cards) => sum(cards.map(cardValue))
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const randomCode = () => Array.from({ length: 4 }, () => pick([...ALPHABET])).join('')
 
@@ -217,12 +226,12 @@ class Game {
       if (expected.join() !== this.turnStarts.join()) this.fail(`${tag}: turns after Cabo were [${this.turnStarts}], expected [${expected}]`)
     }
     const lowest = Math.min(...lr.map((r) => r.handTotal))
-    const kami = lr.findIndex((r) => [...r.hand].sort((a, b) => a - b).join() === '12,12,13,13')
+    const kami = lr.findIndex((r) => r.hand.map(cardValue).sort((a, b) => a - b).join() === '12,12,13,13')
     const callerId = g.caboBy === null ? null : g.players[g.caboBy].id
     for (const [i, r] of lr.entries()) {
       const p = g.players.find((x) => x.id === r.playerId)
       const who = `${tag} ${p.name}`
-      if (sum(r.hand) !== r.handTotal) this.fail(`${who}: hand ${r.hand} doesn't add up to ${r.handTotal}`)
+      if (handSum(r.hand) !== r.handTotal) this.fail(`${who}: hand ${r.hand} doesn't add up to ${r.handTotal}`)
       if (p.hand.map((s) => s.card).join() !== r.hand.join() || !p.hand.every((s) => s.faceUp)) this.fail(`${who}: revealed hand differs from lastRound`)
       const want = kami !== -1 ? (i === kami ? 0 : 50) : r.playerId === callerId ? (r.handTotal <= lowest ? 0 : r.handTotal + 10) : r.handTotal
       if (r.roundScore !== want) this.fail(`${who}: round score ${r.roundScore}, expected ${want}`)
@@ -310,7 +319,7 @@ function shuffled(a) {
 function chooseSlots(g, me) {
   const known = me.hand.map((s, i) => s.card ?? g.reveals.find((r) => r.player === me.id && r.slot === i)?.card ?? null)
   for (let i = 0; i < known.length; i++)
-    for (let j = i + 1; j < known.length; j++) if (known[i] !== null && known[i] === known[j] && Math.random() < 0.7) return [i, j]
+    for (let j = i + 1; j < known.length; j++) if (known[i] !== null && known[j] !== null && cardValue(known[i]) === cardValue(known[j]) && Math.random() < 0.7) return [i, j]
   const k = Math.random() < 0.75 ? 1 : Math.random() < 0.8 ? 2 : 3
   return shuffled(me.hand.map((_, i) => i)).slice(0, Math.min(k, me.hand.length))
 }

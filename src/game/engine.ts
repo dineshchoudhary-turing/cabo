@@ -1,6 +1,6 @@
 // Pure Cabo rules engine. No I/O. All randomness via the injected rng.
 // Spec: docs/superpowers/specs/2026-12-26-cabo-online-design.md (section "Rules")
-import { powerOf } from '../shared/protocol'
+import { cardName, cardRank, cardValue, powerOf, RANKS, SUITS } from '../shared/protocol'
 import type { Action, Card, GamePlayer, GameState, GameView, PlayerId, Power, RoundResult } from '../shared/protocol'
 
 export type Rng = () => number
@@ -25,11 +25,9 @@ export function mulberry32(seed: number): Rng {
   }
 }
 
-/** 52 cards: two 0s, four each of 1–12, two 13s. */
+/** The 52 real cards (every rank × suit). By cardValue: two 0s (red K), four each of 1–12, two 13s (black K). */
 export function makeDeck(): Card[] {
-  const deck: Card[] = [0, 0, 13, 13]
-  for (let v = 1; v <= 12; v++) deck.push(v, v, v, v)
-  return deck
+  return RANKS.flatMap((r) => SUITS.map((s): Card => `${r}${s}`))
 }
 
 /** Fisher–Yates; returns a new array. */
@@ -256,7 +254,7 @@ function apply(s: GameState, playerId: PlayerId, a: Action): string | null {
       if (err) return err
       const card = s.discard.pop()!
       const x = exchange(s, me, a.slots, card, true)
-      log(s, `${me.name} took the ${card} from the discard pile. ${x.text}`, x.highlight)
+      log(s, `${me.name} took the ${cardName(card)} from the discard pile. ${x.text}`, x.highlight)
       endTurn(s)
       return null
     }
@@ -316,28 +314,28 @@ function checkSlots(p: GamePlayer, slots: unknown): string | null {
   return null
 }
 
-/** "a 5", "an 8", "an 11". */
-const aCard = (c: Card) => `${c === 8 || c === 11 ? 'an' : 'a'} ${c}`
+/** "a 5♥", "an 8♣", "an A♠". */
+const aCard = (c: Card) => `${cardRank(c) === '8' || cardRank(c) === 'A' ? 'an' : 'a'} ${cardName(c)}`
 
 const isSlot = (p: GamePlayer, i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < p.hand.length
 
-/** Exchange `card` for the chosen slots per the matching rule. Returns the public event text and positions to highlight. */
+/** Exchange `card` for the chosen slots per the matching rule (all chosen cards share one cardValue). Returns the public event text and positions to highlight. */
 function exchange(s: GameState, p: GamePlayer, slots: number[], card: Card, faceUp: boolean) {
   const chosen = [...slots].sort((x, y) => x - y)
   const values = chosen.map((i) => p.hand[i].card)
-  if (values.every((v) => v === values[0])) {
+  if (values.every((v) => cardValue(v) === cardValue(values[0]))) {
     s.discard.push(...values)
     p.hand[chosen[0]] = { card, faceUp }
     for (const i of chosen.slice(1).reverse()) p.hand.splice(i, 1)
     return {
-      text: values.length === 1 ? `They discarded ${aCard(values[0])}.` : `They matched ${values.length} × ${values[0]} and discarded them.`,
+      text: values.length === 1 ? `They discarded ${aCard(values[0])}.` : `They matched ${values.length} × ${cardRank(values[0])} and discarded them.`,
       highlight: [{ player: p.id, slot: chosen[0] }],
     }
   }
   for (const i of chosen) p.hand[i].faceUp = true
   p.hand.push({ card, faceUp })
   return {
-    text: `Their cards didn't match (${values.join(', ')}), so those stay face up and the new card is added to their hand.`,
+    text: `Their cards didn't match (${values.map(cardName).join(', ')}), so those stay face up and the new card is added to their hand.`,
     highlight: [...chosen, p.hand.length - 1].map((slot) => ({ player: p.id, slot })),
   }
 }
@@ -398,8 +396,9 @@ function endTurn(s: GameState) {
 
 function endRound(s: GameState) {
   const players = active(s)
-  const sums = players.map((p) => p.hand.reduce((a, x) => a + x.card, 0))
-  const kamikaze = players.findIndex((p) => p.hand.map((x) => x.card).sort((a, b) => a - b).join() === '12,12,13,13')
+  const sums = players.map((p) => p.hand.reduce((a, x) => a + cardValue(x.card), 0))
+  // Kamikaze: exactly two Qs (12) and two black Ks (13).
+  const kamikaze = players.findIndex((p) => p.hand.map((x) => cardValue(x.card)).sort((a, b) => a - b).join() === '12,12,13,13')
   const caller = s.caboBy === null ? null : s.players[s.caboBy]
   const lowest = Math.min(...sums)
 
@@ -409,7 +408,7 @@ function endRound(s: GameState) {
     if (kamikaze !== -1) {
       if (i === kamikaze) {
         roundScore = 0
-        notes.push('Kamikaze! Two 12s and two 13s score 0')
+        notes.push('Kamikaze! Two queens and two black kings score 0')
       } else {
         roundScore = 50
         notes.push(`${players[kamikaze].name}'s Kamikaze: 50 points`)

@@ -1,8 +1,10 @@
+import '@fontsource-variable/bodoni-moda'
+import '@fontsource-variable/figtree'
 // base.css first so screen stylesheets (imported by components) override it.
 import './base.css'
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { CODE_ALPHABET, CODE_LENGTH, type ErrorCode } from '../shared/protocol'
+import { CODE_ALPHABET, CODE_LENGTH, RANKS, SUITS, type Card as CardCode, type ErrorCode } from '../shared/protocol'
 import { Card } from './Card'
 import { fixtures } from './fixtures'
 import { Home, NAME_KEY, newCode } from './Home'
@@ -29,22 +31,30 @@ function ConnectedRoom({ code, name, create }: { code: string; name: string; cre
 
 /** Dev-only swatch of every Card variant (/dev?f=cards). */
 function CardSheet() {
-  const values = Array.from({ length: 14 }, (_, i) => i)
   return (
-    <main className="screen stack">
+    <main className="screen stack-lg dev-sheet">
+      {SUITS.map(suit => (
+        <div key={suit} className="row-wrap">
+          {RANKS.map(rank => (
+            <Card key={rank} card={`${rank}${suit}` as CardCode} size="sm" />
+          ))}
+        </div>
+      ))}
       {(['sm', 'md', 'lg'] as const).map(size => (
         <div key={size} className="row-wrap">
           <Card card={null} size={size} />
-          {values.map(v => (
-            <Card key={v} card={v} size={size} />
-          ))}
+          <Card card="KH" size={size} />
+          <Card card="7D" size={size} />
+          <Card card="10S" size={size} />
+          <Card card="QC" size={size} />
+          <Card card="KS" size={size} />
         </div>
       ))}
       <div className="row-wrap">
         <Card card={null} onClick={() => {}} label="Clickable" />
         <Card card={null} selected onClick={() => {}} label="Selected" />
         <Card card={null} highlighted label="Highlighted" />
-        <Card card={9} selected onClick={() => {}} label="Selected face" />
+        <Card card="9H" selected onClick={() => {}} label="Selected face" />
         <Card card={null} disabled onClick={() => {}} label="Disabled" />
       </div>
     </main>

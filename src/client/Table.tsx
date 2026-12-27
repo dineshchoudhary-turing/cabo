@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { powerOf, type Action, type ClientMsg, type GameView, type PlayerView, type Power, type RoomView } from '../shared/protocol'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { cardName, cardRank, cardValue, powerOf, type Action, type Card as CardCode, type ClientMsg, type GameView, type PlayerView, type Power, type RoomView } from '../shared/protocol'
 import { Card, POWER_LABEL } from './Card'
-import { aCard, hasTarget, PromptBar, promptFor, type Mode } from './PromptBar'
+import { hasTarget, PromptBar, promptFor, type Mode } from './PromptBar'
 import './table.css'
 
 const POWER_TEXT: Record<Power, string> = {
@@ -12,11 +12,21 @@ const POWER_TEXT: Record<Power, string> = {
 
 const REVEAL_MS = 4000
 
+/** One line about a drawn card: its power, or why it's good/bad to keep. */
+function drawnText(c: CardCode): string {
+  const pw = powerOf(c)
+  const v = cardValue(c)
+  if (pw) return `${cardRank(c) === 'J' || cardRank(c) === 'Q' ? `Worth ${v}. ` : ''}${POWER_TEXT[pw]}`
+  if (v === 0) return 'A red King is worth 0 — the best card in the deck.'
+  if (v === 13) return 'A black King is worth 13 — the worst card in the deck.'
+  return `Worth ${v}. No power — keep it if it’s lower than one of yours.`
+}
+
 interface Seen {
   key: string
   player: string
   slot: number
-  card: number
+  card: CardCode
   until: number
   /** Newest event seq when the reveal arrived; a later event touching this hand hides it (the slot may have moved). */
   seq: number
@@ -143,13 +153,15 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
     const online = isOnline(p.id)
     return (
       <div className="table-seat-head">
-        {!you && <span className={`dot ${online ? 'dot-online' : 'dot-offline'}`} role="img" aria-label={online ? 'online' : 'offline'} />}
-        <h3 className="table-name">{you ? 'You' : p.name}</h3>
-        {seat === g.current && g.phase === 'turn' && <span className="badge badge-turn">{you ? 'Your turn' : 'Turn'}</span>}
+        <h3 className="table-name">
+          {!you && <span className={`dot ${online ? 'dot-online' : 'dot-offline'}`} role="img" aria-label={online ? 'online' : 'offline'} />}
+          {you ? 'You' : p.name}
+        </h3>
+        <span className="table-pts">{p.total} points</span>
+        {!you && seat === g.current && g.phase === 'turn' && <span className="badge badge-turn">Turn</span>}
         {seat === g.caboBy && <span className="badge badge-cabo">Cabo</span>}
-        {p.left && <span className="badge badge-left">Left</span>}
+        {p.left && <span className="badge">Left</span>}
         {!you && !online && !p.left && <span className="table-offline">offline</span>}
-        <span className="table-pts">{p.total} pts</span>
         {isHost && !you && !online && !p.left && (
           <button className="btn btn-sm table-remove" onClick={() => confirmKick(p)}>
             Remove
@@ -160,7 +172,7 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
   }
 
   const mismatchWarn = choosing && sel.length >= 2 && (
-    <p className="table-warn">All the chosen cards must match. If they don’t, they’re flipped face up and you keep the new card too.</p>
+    <p className="table-warn">All the chosen cards must have the same value. If they don’t, they’re flipped face up and you keep the new card too.</p>
   )
 
   let actions: ReactNode = null
@@ -230,11 +242,11 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
           <div className="prompt-reveal">
             <p>
               {reveals.visible
-                .map(v => `${v.player === room.you ? 'Your' : `${g.players.find(p => p.id === v.player)?.name}’s`} card ${v.slot + 1} is ${aCard(v.card)}`)
+                .map(v => `${v.player === room.you ? 'Your' : `${g.players.find(p => p.id === v.player)?.name}’s`} card ${v.slot + 1} is the ${cardName(v.card)}`)
                 .join('; ')}
               . Remember {reveals.visible.length > 1 ? 'them' : 'it'}!
             </p>
-            <button className="btn btn-primary btn-sm" onClick={reveals.dismiss}>
+            <button className="btn btn-secondary btn-sm" onClick={reveals.dismiss}>
               Got it
             </button>
           </div>
@@ -259,7 +271,7 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
               {p.left ? (
                 <p className="muted table-left-note">Removed from the game.</p>
               ) : (
-                <div className={`table-hand${hlClass}`}>
+                <div className={`table-hand${hlClass}`} style={{ '--n': p.hand.length } as CSSProperties}>
                   {p.hand.map((s, j) => (
                     <Card
                       key={j}
@@ -277,7 +289,7 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
                       <span>drew</span>
                     </div>
                   )}
-                  {current && t.step === 'power' && <span className={`table-using card-power-${t.power}`}>Using {POWER_LABEL[t.power]}</span>}
+                  {current && t.step === 'power' && <span className={`table-using card-tag-${t.power}`}>Using {POWER_LABEL[t.power]}</span>}
                 </div>
               )}
             </section>
@@ -285,7 +297,7 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
         })}
       </section>
 
-      <section className="table-middle" aria-label="Deck and discard pile">
+      <section className={`table-middle${drawnCard !== null ? ' has-drawn' : ''}`} aria-label="Deck and discard pile">
         <div className="table-pile">
           {g.deckCount === 0 ? (
             <div className="table-empty-pile" aria-label="Deck, empty" role="img" />
@@ -297,7 +309,7 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
         {drawnCard !== null && (
           <div className="table-drawn">
             <Card card={drawnCard} size="lg" label="Your drawn card" />
-            <p>{powerOf(drawnCard) ? POWER_TEXT[powerOf(drawnCard)!] : 'No power. Low cards are good — keep it if it’s lower than one of yours.'}</p>
+            <p>{drawnText(drawnCard)}</p>
           </div>
         )}
         <div className="table-pile">
@@ -340,21 +352,18 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
         <div className="table-dock">
           {mismatchWarn}
           <div className="table-actions">{actions}</div>
-          {myTurn && t.step === 'start' && mode === 'idle' && g.discardTop !== null && (
-            <p className="muted table-hint">Or tap the discard pile to take the {g.discardTop}.</p>
-          )}
         </div>
       )}
 
       <div className="table-info">
-        <p className="eyebrow muted">Round {g.round}</p>
+        <p className="muted">Round {g.round}</p>
         <button className="btn btn-ghost btn-sm" aria-expanded={scores} aria-controls="table-scores" onClick={() => setScores(!scores)}>
           {scores ? 'Hide scores' : 'Scores'}
         </button>
       </div>
 
       {scores && (
-        <section id="table-scores" className="felt-panel table-scores" aria-label="Scores">
+        <section id="table-scores" className="panel table-scores" aria-label="Scores">
           <table>
             <thead>
               <tr>

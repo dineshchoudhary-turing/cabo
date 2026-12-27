@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import type { Card as CardCode } from '../shared/protocol'
 import { Card } from './Card'
 import './howtoplay.css'
 
@@ -31,32 +32,26 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
     >
       <div className="howto-top">
         <h2 id="howto-title">How to play</h2>
-        <button className="btn btn-sm howto-x" onClick={onClose} aria-label="Close">
+        <button className="btn btn-ghost howto-x" onClick={onClose} aria-label="Close">
           ✕
         </button>
       </div>
 
       <Section title="Goal">
         <p>
-          Have the <b>lowest total</b>. Each card counts its number: <b>0 is best, 13 is worst</b>.
+          Have the <b>lowest total</b>. Cards count their value: Ace = 1, 2–10 as marked, Jack = 11, Queen = 12.
         </p>
-        <div className="howto-cards">
-          <Card card={0} size="sm" />
-          <Card card={5} size="sm" />
-          <Card card={13} size="sm" />
-        </div>
+        <p>
+          Kings are special: a <b>red King is 0</b> — the best card — and a <b>black King is 13</b>, the worst.
+        </p>
+        <Cards cards={['KH', 'AS', '5D', 'QC', 'KS']} />
       </Section>
 
       <Section title="Start of each round">
         <p>
           You get 4 cards face down. Look at <b>2 of them, once</b>. Remember them — nobody will remind you.
         </p>
-        <div className="howto-cards">
-          <Card card={3} size="sm" />
-          <Card card={null} size="sm" />
-          <Card card={null} size="sm" />
-          <Card card={10} size="sm" />
-        </div>
+        <Cards cards={['3C', null, null, '10D']} />
       </Section>
 
       <Section title="Your turn: do one thing">
@@ -79,19 +74,19 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           Only when you <b>draw it from the deck and discard it</b>. Using it is up to you.
         </p>
         <ul className="howto-powers">
-          <Power cards={[7, 8]} line="Peek at your own." text="Look at one of your cards." />
-          <Power cards={[9, 10]} line="Spy on someone else’s." text="Look at one card of another player." />
-          <Power cards={[11, 12]} line="Swap one of yours with theirs." text="Nobody looks at either card." />
+          <Power cards={['7H', '8S']} line="Peek (7–8)" text="Look at one of your own cards." />
+          <Power cards={['9D', '10C']} line="Spy (9–10)" text="Look at one card of another player." />
+          <Power cards={['JS', 'QH']} line="Swap (Jack–Queen)" text="Trade one of your cards with another player’s. Nobody looks at either." />
         </ul>
       </Section>
 
       <Section title="Swapping several cards">
         <p>
-          You can swap the new card for <b>2 or more</b> of yours if they all show the <b>same number</b>.
+          You can swap the new card for <b>2 or more</b> of yours if they all have the <b>same value</b> — suits don’t matter.
         </p>
         <div className="howto-cards howto-flow">
-          <Card card={4} size="sm" />
-          <Card card={4} size="sm" />
+          <Card card="QH" size="sm" />
+          <Card card="QS" size="sm" />
           <span aria-hidden>→</span>
           <Card card={null} size="sm" />
         </div>
@@ -99,7 +94,8 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <b>They match:</b> they all go on the discard pile and the new card takes one place. Fewer cards for you!
         </p>
         <p>
-          <b>They don’t match:</b> they’re flipped face up and stay in your hand, and you keep the new card too.
+          <b>They don’t match:</b> they’re flipped face up and stay in your hand, and you keep the new card too. A red and
+          a black King don’t match (0 and 13).
         </p>
       </Section>
 
@@ -119,13 +115,8 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
             <b>Called Cabo?</b> Lowest (ties count) scores <b>0</b>. Not lowest: your sum <b>+10</b>.
           </li>
           <li>
-            <b>Kamikaze:</b> exactly two 12s and two 13s scores <b>0</b> and everyone else gets <b>50</b>.
-            <span className="howto-cards">
-              <Card card={12} size="sm" />
-              <Card card={12} size="sm" />
-              <Card card={13} size="sm" />
-              <Card card={13} size="sm" />
-            </span>
+            <b>Kamikaze:</b> exactly two Queens and two black Kings scores <b>0</b> and everyone else gets <b>50</b>.
+            <Cards cards={['QD', 'QS', 'KS', 'KC']} />
           </li>
           <li>
             Land on <b>exactly 100</b>? You drop to <b>50</b> — once per game.
@@ -152,14 +143,20 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Power({ cards, line, text }: { cards: number[]; line: string; text: string }) {
+function Cards({ cards }: { cards: (CardCode | null)[] }) {
+  return (
+    <span className="howto-cards">
+      {cards.map((c, i) => (
+        <Card key={i} card={c} size="sm" />
+      ))}
+    </span>
+  )
+}
+
+function Power({ cards, line, text }: { cards: CardCode[]; line: string; text: string }) {
   return (
     <li className="howto-power">
-      <span className="howto-cards">
-        {cards.map(c => (
-          <Card key={c} card={c} size="sm" />
-        ))}
-      </span>
+      <Cards cards={cards} />
       <span>
         <b>{line}</b> <span className="howto-soft">{text}</span>
       </span>

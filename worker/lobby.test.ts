@@ -102,7 +102,7 @@ describe('reconnect', () => {
     const cur = room.game!.current
     const me = ids[cur]
     room = send(room, me, { type: 'action', action: { t: 'draw' } }).room
-    const drawn = room.game!.turn.step === 'drawn' ? room.game!.turn.card : -1
+    const drawn = room.game!.turn.step === 'drawn' ? room.game!.turn.card : null
     room = disconnect(room, me)
     expect(room.players[cur].online).toBe(false)
 

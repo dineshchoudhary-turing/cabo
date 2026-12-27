@@ -14,10 +14,11 @@ export function RoundResults({ room, game }: { room: RoomView; game: GameView })
           <div className="results-who">
             <span className="results-name">{nameOf(room, r.playerId)}</span>
             {r.playerId === room.you && <span className="badge badge-you">You</span>}
-            {r.playerId === callerId && <span className="badge results-cabo">Called Cabo</span>}
+            {r.playerId === callerId && <span className="badge badge-cabo">Called Cabo</span>}
           </div>
           <div className="results-score" aria-label={`Round score ${r.roundScore}`}>
             +{r.roundScore}
+            <span aria-hidden> points</span>
           </div>
           <div className="results-hand row-wrap">
             {r.hand.map((c, i) => (
@@ -51,7 +52,7 @@ export function RoundEnd({ room, send }: { room: RoomView; send: (m: ClientMsg) 
   return (
     <main className="screen stack results">
       <header className="results-head">
-        <p className="eyebrow muted">Round {g.round} over</p>
+        <p className="muted">Round {g.round} is over</p>
         <h2>All cards revealed</h2>
         {why && <p className="muted">{why}</p>}
       </header>
