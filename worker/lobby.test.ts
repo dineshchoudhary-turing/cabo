@@ -85,6 +85,36 @@ describe('hello', () => {
     expect(j.room.players.map((p) => p.name)).toEqual(['Ann', 'Ben'])
   })
 
+  it('a client-chosen token on the first hello becomes the seat token', () => {
+    const t = 'client-token-0123456789'
+    const j = join(emptyRoom('ABCD', 0), 'Ann', { create: true, token: t })
+    expect(j.token).toBe(t)
+    expect(j.room.players[0].token).toBe(t)
+  })
+
+  it('a short client token is ignored (server picks a strong one)', () => {
+    const j = join(emptyRoom('ABCD', 0), 'Ann', { create: true, token: 'short' })
+    expect(j.token).not.toBe('short')
+  })
+
+  it('creator retrying create after a lost welcome resumes their seat instead of "taken"', () => {
+    const t = 'creator-token-0123456789'
+    const first = join(emptyRoom('ABCD', 0), 'Ann', { create: true, token: t })
+    const retry = join(first.room, 'Ann', { create: true, token: t })
+    expect(retry.id).toBe(first.id)
+    expect(retry.room.players).toHaveLength(1)
+    expect(retry.room.hostId).toBe(first.id)
+  })
+
+  it('guest retrying a join after a lost welcome resumes their seat instead of adding a duplicate', () => {
+    const { room } = lobbyWith('Ann')
+    const t = 'guest-token-0123456789'
+    const first = join(room, 'Ben', { token: t })
+    const retry = join(disconnect(first.room, first.id), 'Ben', { token: t })
+    expect(retry.id).toBe(first.id)
+    expect(retry.room.players.map((p) => p.name)).toEqual(['Ann', 'Ben'])
+  })
+
   it('hello twice on one connection → badMessage', () => {
     const { room, ids } = lobbyWith('Ann')
     expect(errorCode(send(room, ids[0], { type: 'hello', name: 'Ann' }).reply)).toBe('badMessage')

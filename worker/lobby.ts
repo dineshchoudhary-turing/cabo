@@ -24,6 +24,7 @@ export type Outcome = { room: RoomState; reply?: ServerMsg; broadcast: boolean }
 
 const MAX_MSG_LENGTH = 2000
 const MAX_NAME = 16
+const MIN_TOKEN = 16
 
 export function emptyRoom(code: string, now: number): RoomState {
   return { code, hostId: '', players: [], game: null, lastActive: now }
@@ -120,7 +121,10 @@ function hello(room: RoomState, msg: Extract<ClientMsg, { type: 'hello' }>, fail
     // A finished game doesn't lock the room: new players can join for "Play again".
     if (r.game && r.game.phase !== 'gameEnd') return fail('started', 'This game has already started')
     if (r.players.length >= MAX_PLAYERS) return fail('full', 'This room is full')
-    me = { id: crypto.randomUUID(), name, token: crypto.randomUUID(), online: true }
+    // The client may pick its own token (stored before hello) so a hello retried after a lost welcome
+    // resumes this seat instead of failing 'taken' or adding a duplicate. Too-short tokens are guessable.
+    const token = msg.token && msg.token.length >= MIN_TOKEN ? msg.token : crypto.randomUUID()
+    me = { id: crypto.randomUUID(), name, token, online: true }
     r.players.push(me)
     if (r.players.length === 1) r.hostId = me.id
   }

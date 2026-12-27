@@ -278,7 +278,7 @@ describe('turns', () => {
       { card: v(8), faceUp: false },
     ])
     expect(s.discard).toEqual([v(6), '4S', '4H'])
-    expect(s.events.at(-1)!.text).toContain('They matched 2 × 4')
+    expect(s.events.at(-1)!.text).toContain('discarded 2 × 4')
   })
 
   it('exchange mismatch flips chosen cards and appends drawn', () => {
@@ -405,7 +405,7 @@ describe('real cards', () => {
     const s = exchange02(['KH', '5H', 'KD', '8S'])
     expect(cards(s, 0)).toEqual(['5S', '5H', '8S'])
     expect(s.discard.slice(-2)).toEqual(['KH', 'KD'])
-    expect(s.events.at(-1)!.text).toContain('They matched 2 × K')
+    expect(s.events.at(-1)!.text).toContain('discarded 2 × K')
   })
 
   it('a red king and a black king do not match (0 vs 13)', () => {
@@ -417,7 +417,7 @@ describe('real cards', () => {
       ['8S', false],
       ['5S', false],
     ])
-    expect(s.events.at(-1)!.text).toContain("didn't match (K♥\uFE0E, K♠\uFE0E)")
+    expect(s.events.at(-1)!.text).toContain('No match: K♥\uFE0E, K♠\uFE0E')
   })
 
   it('queens of different suits match', () => {
@@ -448,14 +448,9 @@ describe('real cards', () => {
     }
   })
 
-  it('event texts name cards with a/an', () => {
-    const discarded = (c: Card) =>
-      act(act(table([h(1, 2, 3, 4), h(1, 2, 3, 4)], { deck: ['5S', c] }), 'p0', { t: 'draw' }), 'p0', { t: 'discardDrawn' }).events.at(-1)!.text
-    expect(discarded('8C')).toBe('Ann discarded an 8♣\uFE0E and may look at one of their own cards')
-    expect(discarded('AS')).toBe('Ann discarded an A♠\uFE0E')
-    expect(discarded('5H')).toBe('Ann discarded a 5♥\uFE0E')
+  it('event texts name the cards', () => {
     const took = act(table([h(1, 2, 3, 4), h(1, 2, 3, 4)], { discard: ['QD'] }), 'p0', { t: 'takeDiscard', slots: [1] })
-    expect(took.events.at(-1)!.text).toBe('Ann took the Q♦\uFE0E from the discard pile. They discarded a 2♠\uFE0E.')
+    expect(took.events.at(-1)!.text).toBe('Ann took Q♦\uFE0E and discarded 2♠\uFE0E')
   })
 })
 

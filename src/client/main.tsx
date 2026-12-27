@@ -1,4 +1,3 @@
-import '@fontsource-variable/bodoni-moda'
 import '@fontsource-variable/figtree'
 // base.css first so screen stylesheets (imported by components) override it.
 import './base.css'

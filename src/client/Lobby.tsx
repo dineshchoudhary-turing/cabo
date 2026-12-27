@@ -1,80 +1,75 @@
 import { useState } from 'react'
-import { MAX_PLAYERS, MIN_PLAYERS, type ClientMsg, type RoomView } from '../shared/protocol'
+import { MIN_PLAYERS, type ClientMsg, type RoomView } from '../shared/protocol'
+import { RulesBar } from './HowToPlay'
 import './lobby.css'
 
-export function Lobby({ room, send }: { room: RoomView; send: (m: ClientMsg) => void }) {
-  const [copied, setCopied] = useState(false)
-  const link = `${location.origin}/r/${room.code}`
+interface Props {
+  room: RoomView
+  send: (m: ClientMsg) => void
+}
+
+export function Lobby({ room, send }: Props) {
   const isHost = room.you === room.hostId
   const host = room.players.find(p => p.id === room.hostId)
-  const n = room.players.length
-  const canStart = n >= MIN_PLAYERS && n <= MAX_PLAYERS
+  const canStart = room.players.length >= MIN_PLAYERS
+
+  return (
+    <main className="screen stack-lg lobby">
+      <RulesBar />
+      <div className="stack">
+        <p className="lobby-code" aria-label={`Room code ${room.code.split('').join(' ')}`}>
+          {room.code}
+        </p>
+        <InviteLink code={room.code} />
+      </div>
+
+      <ul className="lobby-players" aria-label="Players">
+        {room.players.map(p => (
+          <li key={p.id} className="lobby-player">
+            <span>
+              {p.name}
+              {p.id === room.you && <span className="muted"> (you)</span>}
+            </span>
+            {!p.online && <span className="muted">offline</span>}
+            {isHost && !p.online && p.id !== room.you && (
+              <button className="btn btn-text lobby-remove" onClick={() => send({ type: 'kick', playerId: p.id })}>
+                Remove
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      {isHost ? (
+        <button className="btn btn-primary btn-block" disabled={!canStart} onClick={() => send({ type: 'start' })}>
+          {canStart ? 'Start game' : 'Waiting for players'}
+        </button>
+      ) : (
+        <p className="muted">Waiting for {host?.name ?? 'the host'}</p>
+      )}
+    </main>
+  )
+}
+
+/** `Copy invite link` → `Copied` for 2s. If the clipboard is blocked, the link itself is shown to copy by hand. */
+export function InviteLink({ code }: { code: string }) {
+  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const link = `${location.origin}/r/${code}`
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(link)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setState('copied')
+      setTimeout(() => setState('idle'), 2000)
     } catch {
-      // Clipboard blocked (e.g. insecure context): the link is selectable text below.
+      setState('failed')
     }
   }
 
+  if (state === 'failed') return <p className="meta lobby-link">{link}</p>
   return (
-    <main className="screen stack-lg lobby">
-      <header className="lobby-head">
-        <p className="muted lobby-label">Room code</p>
-        <p className="lobby-code" aria-label={`Room code ${room.code.split('').join(' ')}`}>
-          {room.code}
-        </p>
-        <div className="lobby-share">
-          <span className="lobby-link">{link}</span>
-          <button className="btn btn-secondary btn-sm" onClick={copy}>
-            {copied ? 'Copied' : 'Copy link'}
-          </button>
-        </div>
-        <p className="muted lobby-tip">Send the link to friends — they join with just a name.</p>
-      </header>
-
-      <section className="lobby-players-box" aria-labelledby="players-title">
-        <div className="row lobby-players-head">
-          <h3 id="players-title">Players</h3>
-          <span className="muted">
-            {n} / {MAX_PLAYERS}
-          </span>
-        </div>
-        <ul className="lobby-players">
-          {room.players.map(p => (
-            <li key={p.id} className="lobby-player">
-              <span className={`dot ${p.online ? 'dot-online' : 'dot-offline'}`} aria-label={p.online ? 'online' : 'offline'} role="img" />
-              <span className="lobby-name">{p.name}</span>
-              {p.id === room.you && <span className="badge badge-you">You</span>}
-              {p.id === room.hostId && <span className="badge badge-host">Host</span>}
-              {isHost && !p.online && p.id !== room.you && (
-                <button className="btn btn-sm lobby-remove" onClick={() => send({ type: 'kick', playerId: p.id })}>
-                  Remove
-                </button>
-              )}
-            </li>
-          ))}
-          {Array.from({ length: MAX_PLAYERS - n }, (_, i) => (
-            <li key={'empty' + i} className="lobby-player lobby-empty">
-              Waiting for a player…
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {isHost ? (
-        <div className="stack-sm">
-          <button className="btn btn-primary btn-block" disabled={!canStart} onClick={() => send({ type: 'start' })}>
-            Start game
-          </button>
-          {!canStart && <p className="muted lobby-tip">You need at least {MIN_PLAYERS} players to start.</p>}
-        </div>
-      ) : (
-        <p className="lobby-wait">Waiting for {host?.name ?? 'the host'} to start the game…</p>
-      )}
-    </main>
+    <button className="btn btn-secondary lobby-invite" onClick={copy}>
+      {state === 'copied' ? 'Copied' : 'Copy invite link'}
+    </button>
   )
 }

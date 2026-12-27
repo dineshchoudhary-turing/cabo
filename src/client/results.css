@@ -1,289 +1,64 @@
-/* RoundEnd + GameEnd (shared: .results-*, GameEnd only: .gameend-*) */
+/* Round end and Game end (DESIGN.md §3.5, §3.6): one plain table each, on top of base .data-table. */
 
-.results {
-  padding-top: var(--s6);
-}
-.results-head {
-  text-align: center;
-  padding: 0 var(--s7); /* keep clear of the "?" button */
-}
-.results-head h2 {
-  margin: var(--s1) 0 var(--s2);
-}
-.results-head .muted {
-  font-size: var(--fs-md);
+.data-table .results-total,
+.data-table .results-winner > th {
+  font-weight: 600;
 }
 
-.results-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
+/* Round end: each player is a <tbody> of two rows (scores, then the full-width hand); the hairline goes under the pair. */
+.results-round tbody tr:first-child > * {
+  border-bottom: none;
+  padding: var(--s3) 0 var(--s2);
 }
-.results-row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  grid-template-areas: 'who score' 'hand hand' 'notes total';
-  gap: var(--s3) var(--s4);
-  align-items: center;
-  padding: var(--s4) var(--s4) var(--s3);
+.results-round tbody tr:first-child > * + * {
+  padding-left: var(--s3);
 }
-.results-who {
-  grid-area: who;
+.data-table td.results-hand {
+  padding: 0 0 var(--s3);
+  text-align: left;
+}
+.results-cards {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: var(--s2);
-  min-width: 0;
+  gap: var(--s1);
 }
-.results-name {
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  font-weight: 500;
-  color: var(--ivory);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.results-hand .meta {
+  margin-top: var(--s1);
 }
-.results-score {
-  grid-area: score;
-  font-family: var(--font-display);
-  font-size: var(--fs-3xl);
-  font-weight: 700;
-  line-height: 1;
-  text-align: right;
-  color: var(--ivory);
-  white-space: nowrap;
-}
-.results-score span {
-  font-family: var(--font);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--brass);
-}
-.results-hand {
-  grid-area: hand;
-  gap: 14px var(--s2);
-  padding-bottom: 6px; /* value tags hang below */
-}
-.results-total,
-.results-notes {
-  align-self: stretch;
-  padding-top: var(--s3);
-  border-top: 1px solid var(--hair-soft);
-}
-.results-total {
-  grid-area: total;
-  text-align: right;
-  white-space: nowrap;
-  font-size: var(--fs-md);
-  color: var(--muted);
-}
-.results-total b {
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  color: var(--brass-hi);
-}
-.results-over b {
-  padding: 0 6px;
-  border-radius: 3px;
-  background: var(--oxblood);
-  color: var(--ivory);
-}
-.results-notes {
-  grid-area: notes;
-  margin: 0;
-  padding-left: 0;
-  list-style: none;
-  font-size: var(--fs-md);
-  color: var(--muted);
-}
-.results-notes li + li {
-  color: var(--ivory);
-  font-weight: 600;
-}
-
-.results-wait {
-  text-align: center;
-  color: var(--muted);
-  animation: results-breathe 2.4s ease-in-out infinite;
-}
-@keyframes results-breathe {
-  50% {
-    opacity: 0.55;
+@media (min-width: 900px) {
+  .results-cards .card {
+    --cw: 44px;
   }
 }
 
-/* ---------- GameEnd ---------- */
-
-.gameend-hero {
-  padding-top: var(--s4);
-}
-.gameend-title {
-  margin: var(--s2) 0;
-  font-size: clamp(2.5rem, 11vw, 3.5rem);
-  color: var(--ivory);
-  text-shadow: 0 0 28px rgb(201 164 92 / 0.35);
-  animation: gameend-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-@keyframes gameend-rise {
-  from {
-    transform: translateY(10px);
-    opacity: 0;
-  }
+/* Next round / Waiting: a sticky bottom dock, like the table's. */
+.results-next {
+  position: sticky;
+  bottom: 0;
+  padding: var(--s3) 0 calc(var(--s4) + env(safe-area-inset-bottom, 0px));
+  background: var(--paper);
+  border-top: var(--line);
 }
 
-.gameend-standings {
-  list-style: none;
-  margin: var(--s2) 0 0;
-  padding: 0;
-  counter-reset: rank;
-}
-.gameend-player {
-  counter-increment: rank;
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  min-height: 56px;
-  border-top: 1px solid var(--hair-soft);
-}
-.gameend-player::before {
-  content: counter(rank);
-  width: 1.4em;
-  flex: none;
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  font-weight: 700;
-  color: var(--muted);
-  text-align: center;
-}
-.gameend-player.is-winner::before {
-  color: var(--brass-hi);
-}
-.gameend-player.is-left {
-  opacity: 0.6;
-}
-.gameend-player.is-left::before {
-  content: '–';
-}
-.gameend-name {
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  font-weight: 500;
-  color: var(--ivory);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.gameend-total {
-  margin-left: auto;
-  font-family: var(--font-display);
-  font-size: var(--fs-2xl);
-  font-weight: 700;
-  color: var(--ivory);
-}
-.gameend-player.is-winner .gameend-total {
-  color: var(--brass-hi);
-}
-
-.gameend-history {
+/* Game end: one column per round, so a long game scrolls inside the table, not the page. */
+.results-scroll {
   overflow-x: auto;
-  margin-top: var(--s3);
 }
-.gameend-history table {
-  width: 100%;
-  border-collapse: collapse;
-  table-layout: fixed;
-  font-size: var(--fs-md);
-  font-variant-numeric: tabular-nums;
-}
-.gameend-history th:first-child {
-  width: 4.5em;
-}
-.gameend-history th,
-.gameend-history td {
-  padding: 6px var(--s2);
-  text-align: right;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.results-scroll th[scope='row'] {
   white-space: nowrap;
 }
-.gameend-history thead th {
-  color: var(--muted);
-  font-weight: 600;
-  border-bottom: 1px solid var(--hair);
-}
-.gameend-history tbody th,
-.gameend-history thead th:first-child,
-.gameend-history tfoot th {
-  text-align: left;
-  color: var(--muted);
-  font-weight: 500;
-}
-.gameend-history tfoot td,
-.gameend-history tfoot th {
-  border-top: 1px solid var(--hair);
-  font-weight: 700;
-  color: var(--ivory);
-}
-.gameend-history tfoot td {
-  font-family: var(--font-display);
-  font-size: var(--fs-base);
-  color: var(--brass-hi);
-}
-.gameend-footnote {
-  margin-top: var(--s2);
-  font-size: var(--fs-sm);
-}
 
-.gameend-history-title {
-  text-align: left;
-  padding: var(--s4) 0 var(--s2);
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  color: var(--ivory);
+.results-leave {
+  justify-content: flex-start;
+  align-self: flex-start;
 }
-
-.gameend-last[open] summary {
-  margin-bottom: var(--s3);
-}
-.gameend-last summary {
-  min-height: var(--tap);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s2);
-  font-weight: 600;
-  color: var(--ivory);
-  cursor: pointer;
-  border-radius: var(--r);
-  box-shadow: inset 0 0 0 1px var(--hair);
+.results-last summary {
+  justify-content: flex-start;
   list-style: none;
 }
-.gameend-last summary::-webkit-details-marker {
+.results-last summary::-webkit-details-marker {
   display: none;
 }
-.gameend-last summary::after {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--brass);
-  border-bottom: 1.5px solid var(--brass);
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform 0.2s ease;
-}
-.gameend-last[open] summary::after {
-  transform: translateY(1px) rotate(-135deg);
-}
-
-.gameend-invite {
-  text-align: center;
-  font-size: var(--fs-md);
-}
-.gameend-link {
-  overflow-wrap: anywhere;
-  user-select: all;
-  color: var(--ivory);
+.results-last[open] summary {
+  margin-bottom: var(--s4);
 }

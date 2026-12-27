@@ -1,68 +1,43 @@
 /* ============================================================================
-   CONVENTIONS — "Salon" look. Read before adding screens.
+   CONVENTIONS: "Paper". The binding spec is docs/design/DESIGN.md; read it before touching any screen.
    ----------------------------------------------------------------------------
-   Files: base.css is imported first in main.tsx (so screen CSS wins on ties). Each screen imports its own
-   file (table.css, results.css, howtoplay.css…) and prefixes its classes with the screen name.
+   Ink on warm paper, Figtree only, no effects. The playing cards are the only colour on screen.
+   NEVER add: gradients, shadows for depth, glows, blur, noise, text-shadow, a second typeface, an accent
+   colour, pills/badges, boxed panels, a floating "?" button, italic or ALL-CAPS labels.
 
-   Look: deep pine baize (full-bleed, fixed, with a faint noise overlay — body::before/::after), real playing
-   cards (/cards/{code}.svg), Bodoni for display, Figtree for UI. Brass for accents and hairlines; oxblood only
-   for rare emphasis (Cabo called, over 100). No cream panels, no pills, no ALL-CAPS labels.
+   Files: base.css is imported first in main.tsx (screen CSS wins on ties). Each screen imports its own file
+   (table.css, results.css…) and prefixes its classes with the screen name. Screen CSS uses tokens only — no
+   hex values outside this file and public/cards/back.svg.
 
-   Tokens (use these, don't hard-code colours/sizes):
-     colour   --ivory (headings)  --text (body)  --muted  --brass  --brass-hi (hover/focus)
-              --hair (brass hairline #c9a45c55)  --hair-soft  --oxblood  --ink (text on brass)
-              --panel (dark translucent green)  --scrim (darker, for sticky bars)
-              --power-peek, --power-spy, --zero, --thirteen (value tags), --online, --offline
-     space    --s1 4px  --s2 8px  --s3 12px  --s4 16px  --s5 24px  --s6 32px  --s7 48px
-     type     --fs-xs 12  --fs-sm 13  --fs-md 14  --fs-base 16  --fs-lg 18  --fs-xl 20  --fs-2xl 26
-              --fs-3xl 34  --fs-4xl 56     --font (Figtree, UI)  --font-display (Bodoni: titles, names, numbers)
-     misc     --r 4px (buttons/inputs)  --r-lg 8px (panels)  --card-shadow  --glow (brass)  --tap 44px
+   Tokens
+     colour   --paper (bg)  --ink (text, primary fill, focus, selection)  --ink-2 (secondary text, 5.0:1)
+              --rule (hairlines/disabled borders, never text)  --card (card stock)   --muted = --ink-2 alias
+     type     --fs-sm 13/18 (meta)  --fs-base 16/24  --fs-lg 20/28  --fs-xl 28/34. Weights 400 + 600 only.
+     space    --s1 4  --s2 8  --s3 12  --s4 16  --s5 24  --s6 32  --s7 48
+     misc     --r 4px (buttons only)  --tap 44px  --btn-h 48px  --dim .3 (unavailable/non-target)  --line (1px rule border)
 
-   Classes:
-     .btn  (≥44px, radius 4px). .btn-primary (brass gradient, ink text, 54px), .btn-secondary (brass
-           outline, ivory text, 54px), .btn-ghost (faint hairline, quiet), .btn-block, .btn-sm (44px)
-     .panel                  dark translucent green + brass hairline (forms, lists, results)
-     .screen                 page wrapper: centred column, max 560px, padded
-     .stack / .stack-sm / .stack-lg   vertical flex with gap;  .row / .row-wrap  horizontal flex
-     .center-screen          full-height centred message (loading/errors)
-     .display                Bodoni;  .muted;  .visually-hidden
-     .badge (.badge-host, .badge-you, .badge-turn, .badge-cabo), .dot (.dot-online, .dot-offline)
-     .input                  dark translucent input with brass focus ring (16px+ to avoid iOS zoom)
-     .modal                  dialog shell (HowToPlay)
-     .toast, .banner         error toast / reconnecting banner (RoomScreen)
-     .help-fab               fixed "?" button, top-right, on every room screen — leave ~56px free there.
-     .spinner
-   Card: <Card/> in Card.tsx + card.css (.card, .card-sm|md|lg, .is-selected, .is-highlighted,
-         .is-disabled). Pass card = the Card *I* know, else null: slot.card ?? my reveal ?? null. Do NOT
-         forward slot.faceUp to the faceUp prop (faceUp={false} forces the back). Value tags (Peek/Spy/Swap,
-         0, 13) hang ~9px below the card: leave room under rows of cards.
+   Shared classes (contract — see DESIGN.md §6):
+     .btn + .btn-primary | .btn-secondary | .btn-text, .btn-block     .input, label, .field
+     .screen  .stack(-sm|-lg)  .row(-wrap)  .center-screen   .title  .meta  .muted  .num  .dim  .visually-hidden
+     .data-table (data table)  .modal (+ .modal-head, ::backdrop)  .toast  .spinner  .banner (inline text)
 
    Data contract (see fixtures.ts): Card is a code like 'QH' / '10S'. Show it with cardName() ("Q♥"),
    compare and add with cardValue() — never ===. Face-down slots arrive as { card: null }; values I may
    see come only from game.reveals and game.turn.card. current/startSeat/caboBy are seat indexes;
    hostId/you/winners are ids; online status is room.players. Event texts and round notes come from the
-   server: render them as-is.
+   server: render them as-is (Table swaps my own name for "You" via event.by).
    Dev gallery: /dev?f=<fixture>&status=connecting|closed&error=<ErrorCode>, f=none, f=cards.
    ========================================================================== */
 
 :root {
-  --ivory: #f3ead6;
-  --text: #efe5cf;
-  --muted: #c9bfa6;
-  --brass: #c9a45c;
-  --brass-hi: #e2c585;
-  --hair: #c9a45c55;
-  --hair-soft: #c9a45c2e;
-  --oxblood: #8e1b26;
-  --ink: #1b1a17;
-  --panel: #0b241fcc;
-  --scrim: rgb(10 36 31 / 0.9);
-  --power-peek: #2f6f8f;
-  --power-spy: #6b4bb0;
-  --zero: #1f8a5b;
-  --thirteen: #1c1b19;
-  --online: #8fd19e;
-  --offline: #7d877f;
+  --paper: #f4f1ea;
+  --ink: #1c1b18;
+  --ink-2: #6b675f;
+  --rule: #d9d4c9;
+  --card: #ffffff;
+  --muted: var(--ink-2);
+  --line: 1px solid var(--rule); /* full border shorthand: `border: var(--line)` */
+  --dim: 0.3;
 
   --s1: 4px;
   --s2: 8px;
@@ -73,24 +48,15 @@
   --s7: 48px;
 
   --r: 4px;
-  --r-lg: 8px;
+  --tap: 44px;
+  --btn-h: 48px;
 
-  --fs-xs: 0.75rem;
-  --fs-sm: 0.8125rem;
-  --fs-md: 0.875rem;
-  --fs-base: 1rem;
-  --fs-lg: 1.125rem;
-  --fs-xl: 1.25rem;
-  --fs-2xl: 1.625rem;
-  --fs-3xl: 2.125rem;
-  --fs-4xl: 3.5rem;
+  --fs-sm: 0.8125rem; /* 13 / 18 */
+  --fs-base: 1rem; /* 16 / 24 */
+  --fs-lg: 1.25rem; /* 20 / 28 */
+  --fs-xl: 1.75rem; /* 28 / 34 */
 
   --font: 'Figtree Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-display: 'Bodoni Moda Variable', Didot, 'Bodoni 72', Georgia, serif;
-
-  --card-shadow: 0 3px 8px #0007;
-  --glow: 0 0 0 2px var(--brass), 0 0 16px 3px rgb(201 164 92 / 0.55);
-  --tap: 44px;
 }
 
 *,
@@ -101,8 +67,9 @@
 
 html {
   -webkit-text-size-adjust: 100%;
-  background: #081c18;
-  color-scheme: dark;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
 }
 
 body {
@@ -110,62 +77,77 @@ body {
   min-height: 100dvh;
   font-family: var(--font);
   font-size: var(--fs-base);
-  line-height: 1.45;
-  color: var(--text);
-  overflow-x: clip; /* full-bleed bars use 100vw, which includes the scrollbar */
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-}
-/* Baize + noise stay put while content scrolls (background-attachment: fixed is ignored on iOS). */
-body::before,
-body::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-}
-body::before {
-  z-index: -2;
-  background: radial-gradient(120% 70% at 50% 45%, #1b5446 0%, #0f3029 60%, #081c18 100%);
-}
-body::after {
-  z-index: -1;
-  opacity: 0.25;
-  mix-blend-mode: overlay;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }
 
 h1,
 h2,
 h3,
-.display {
-  font-family: var(--font-display);
-  color: var(--ivory);
-  font-weight: 600;
-  line-height: 1.1;
+p,
+ul,
+ol,
+figure {
   margin: 0;
 }
-h1 {
-  font-size: var(--fs-4xl);
-  font-weight: 700;
+ul,
+ol {
+  padding: 0;
+}
+h1,
+.title {
+  font-size: var(--fs-xl);
+  line-height: 34px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 h2 {
-  font-size: var(--fs-3xl);
+  font-size: var(--fs-lg);
+  line-height: 28px;
+  font-weight: 600;
 }
 h3 {
-  font-size: var(--fs-xl);
-  font-weight: 500;
+  font-size: var(--fs-base);
+  line-height: 24px;
+  font-weight: 600;
 }
-p {
-  margin: 0;
+b,
+strong {
+  font-weight: 600;
 }
 
 a {
-  color: var(--brass-hi);
+  color: inherit;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 :focus-visible {
-  outline: 2px solid var(--brass-hi);
-  outline-offset: 3px;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.meta {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--ink-2);
+}
+.muted {
+  color: var(--ink-2);
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.dim {
+  opacity: var(--dim);
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 /* ---------- buttons ---------- */
@@ -177,86 +159,87 @@ a {
   gap: var(--s2);
   min-height: var(--tap);
   min-width: var(--tap);
-  padding: var(--s2) var(--s5);
-  border: none;
+  padding: 0 var(--s4);
+  border: 1px solid transparent;
   border-radius: var(--r);
   background: transparent;
-  color: var(--ivory);
+  color: var(--ink);
   font: inherit;
-  font-weight: 600;
   font-size: var(--fs-base);
-  line-height: 1.1;
+  font-weight: 600;
+  line-height: 1.2;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease, filter 0.15s ease;
+  transition: opacity 0.15s ease;
   -webkit-tap-highlight-color: transparent;
-}
-.btn:active:not(:disabled) {
-  transform: translateY(1px);
 }
 .btn:disabled {
   cursor: not-allowed;
-  opacity: 0.45;
 }
 .btn-primary,
 .btn-secondary {
-  min-height: 54px;
+  min-height: var(--btn-h);
 }
 .btn-primary {
-  background: linear-gradient(#d4b36e, #b8924a);
-  color: var(--ink);
-  font-weight: 700;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
-}
-.btn-primary:hover:not(:disabled) {
-  filter: brightness(1.07);
-}
-/* Disabled primary reads as "not yet", not as a faded brass. */
-.btn-primary:disabled {
-  opacity: 1;
-  background: rgb(255 255 255 / 0.06);
-  color: rgb(201 191 166 / 0.7);
-  box-shadow: inset 0 0 0 1px var(--hair-soft);
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
 }
 .btn-secondary {
-  box-shadow: inset 0 0 0 1px var(--brass);
+  border-color: var(--ink);
 }
-.btn-secondary:hover:not(:disabled) {
-  background: rgb(201 164 92 / 0.1);
+.btn-primary:disabled,
+.btn-secondary:disabled {
+  background: transparent;
+  border-color: var(--rule);
+  color: var(--ink-2);
 }
-.btn-ghost {
-  color: var(--muted);
-  box-shadow: inset 0 0 0 1px var(--hair-soft);
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled) {
+    opacity: 0.88;
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: rgb(28 27 24 / 0.05);
+  }
 }
-.btn-ghost:hover:not(:disabled) {
-  color: var(--ivory);
-  box-shadow: inset 0 0 0 1px var(--hair);
-  background: rgb(255 255 255 / 0.03);
+/* Tertiary: underlined text, still a 44px target. Add .meta for the 13px top-bar version. */
+.btn-text {
+  padding: 0;
+  border: 0;
+  font-weight: 400;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.btn-text.meta {
+  font-size: var(--fs-sm);
+  color: var(--ink);
+}
+.btn-text:disabled {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.modal-head .btn-text,
+.toast .btn-text {
+  text-decoration: none; /* the ✕ */
 }
 .btn-block {
   display: flex;
   width: 100%;
 }
-.btn-sm {
-  min-height: var(--tap);
-  padding: var(--s1) var(--s4);
-  font-size: var(--fs-md);
-}
 
-/* ---------- surfaces & layout ---------- */
+/* ---------- layout ---------- */
 
 .screen {
   width: 100%;
   max-width: 560px;
   margin: 0 auto;
-  padding: var(--s5) 18px var(--s7);
+  padding: var(--s5) var(--s5) var(--s7);
 }
-
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--hair);
-  border-radius: var(--r-lg);
-  padding: var(--s5);
+@media (min-width: 900px) {
+  .screen {
+    padding-inline: var(--s6);
+  }
 }
 
 .stack,
@@ -283,121 +266,122 @@ a {
   flex-wrap: wrap;
 }
 
+/* Loading / fatal status page: a left-aligned column in the top third, not a centred hero. */
 .center-screen {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-start;
   gap: var(--s4);
-  padding: var(--s5);
-  text-align: center;
+  padding: 20dvh var(--s5) var(--s5);
 }
 .center-screen p {
-  max-width: 34ch;
-}
-
-.muted {
-  color: var(--muted);
-}
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
-
-/* ---------- badges & status dots ---------- */
-
-.badge {
-  display: inline-block;
-  padding: 1px 6px;
-  border-radius: 3px;
-  box-shadow: inset 0 0 0 1px var(--hair);
-  color: var(--brass);
-  font-family: var(--font);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-}
-.badge-turn {
-  background: var(--brass);
-  color: var(--ink);
-  box-shadow: none;
-}
-.badge-cabo {
-  background: var(--oxblood);
-  color: var(--ivory);
-  box-shadow: none;
-}
-
-.dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex: none;
-}
-.dot-online {
-  background: var(--online);
-  box-shadow: 0 0 6px rgb(143 209 158 / 0.6);
-}
-.dot-offline {
-  box-shadow: inset 0 0 0 1.5px var(--offline);
+  max-width: 40ch;
 }
 
 /* ---------- forms ---------- */
 
+label {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--ink-2);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
 .input {
   width: 100%;
-  min-height: 54px;
-  padding: var(--s2) var(--s4);
+  min-height: var(--tap);
+  padding: 0;
   border: none;
-  border-radius: var(--r);
-  background: rgb(4 18 15 / 0.45);
-  box-shadow: inset 0 0 0 1px var(--hair);
-  color: var(--ivory);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: inset 0 -1px 0 var(--ink); /* underline, not depth */
+  color: var(--ink);
   font: inherit;
-  font-size: max(16px, var(--fs-base));
-  transition: box-shadow 0.15s ease;
+  font-size: max(16px, var(--fs-base)); /* below 16px iOS zooms on focus */
 }
 .input::placeholder {
-  color: rgb(201 191 166 / 0.45);
+  color: var(--ink-2);
 }
 .input:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 1px var(--brass), 0 0 0 3px rgb(201 164 92 / 0.35);
-}
-label {
-  font-size: var(--fs-md);
-  font-weight: 600;
-  color: var(--muted);
+  box-shadow: inset 0 -2px 0 var(--ink);
 }
 
-/* ---------- modal, toast, banner ---------- */
+/* ---------- data table ---------- */
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.data-table th,
+.data-table td {
+  padding: var(--s3) 0;
+  border-bottom: var(--line);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: top;
+}
+.data-table thead th {
+  padding-top: 0;
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--ink-2);
+}
+.data-table .num,
+.data-table td {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.data-table th + th,
+.data-table td + td {
+  padding-left: var(--s3);
+}
+
+/* ---------- modal (native <dialog>) ---------- */
 
 .modal {
-  width: 100%;
-  max-width: 540px;
+  width: calc(100% - 2 * var(--s3));
+  max-width: 560px;
   max-height: calc(100dvh - 2 * var(--s3));
   overflow-y: auto;
-  background: var(--panel);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  color: var(--text);
-  border: 1px solid var(--hair);
-  border-radius: var(--r-lg);
+  margin: auto;
   padding: var(--s5);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.5);
+  background: var(--paper);
+  color: var(--ink);
+  border: var(--line);
+  border-radius: var(--r);
+}
+.modal::backdrop {
+  background: rgb(28 27 24 / 0.4);
+}
+.modal-head {
+  position: sticky;
+  top: calc(-1 * var(--s5)); /* cover the dialog's 24px top padding too, so nothing scrolls above the title */
+  z-index: 1;
+  margin-top: calc(-1 * var(--s5));
+  padding-top: var(--s5);
+  background: var(--paper);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin-bottom: var(--s4);
 }
 
+/* ---------- toast, status, spinner ---------- */
+
+/* Top-anchored so it never covers the action dock or the next tap. */
 .toast {
   position: fixed;
   left: 50%;
-  bottom: var(--s4);
+  top: calc(env(safe-area-inset-top, 0px) + var(--s2));
   transform: translateX(-50%);
   z-index: 60;
   width: calc(100% - 2 * var(--s4));
@@ -406,69 +390,32 @@ label {
   align-items: center;
   gap: var(--s3);
   padding: var(--s1) var(--s1) var(--s1) var(--s4);
-  background: rgb(20 19 16 / 0.96);
-  color: var(--text);
-  font-size: var(--fs-md);
-  border: 1px solid var(--hair);
-  border-left: 3px solid var(--oxblood);
+  background: var(--ink);
+  color: var(--paper);
   border-radius: var(--r);
-  box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
 }
 .toast p {
   flex: 1;
 }
 .toast .btn {
-  color: var(--muted);
+  color: var(--paper);
+}
+.toast :focus-visible {
+  outline-color: var(--paper);
 }
 
+/* Inline status text (e.g. "Reconnecting…" in the top bar). Never a bar. */
 .banner {
-  position: sticky;
-  top: 0;
-  z-index: 46; /* above .help-fab */
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--s2);
-  background: rgb(20 19 16 / 0.92);
-  border-bottom: 1px solid var(--hair);
-  color: var(--ivory);
-  font-size: var(--fs-md);
-  font-weight: 600;
-}
-.banner::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 1.5px solid var(--hair);
-  border-top-color: var(--brass);
-  animation: spin 0.9s linear infinite;
-}
-
-.help-fab {
-  position: fixed;
-  top: var(--s2);
-  right: var(--s2);
-  z-index: 45;
-  width: var(--tap);
-  padding: 0;
-  border-radius: 50%;
-  font-family: var(--font-display);
-  font-size: var(--fs-xl);
-  color: var(--ivory);
-  background: rgb(10 36 31 / 0.7);
-}
-
-.banner ~ .help-fab {
-  top: 44px; /* sit below the reconnecting banner */
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  color: var(--ink-2);
 }
 
 .spinner {
-  width: 36px;
-  height: 36px;
-  border: 2px solid var(--hair-soft);
-  border-top-color: var(--brass);
+  width: 24px;
+  height: 24px;
+  border: 1.5px solid var(--rule);
+  border-top-color: var(--ink);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }
@@ -478,7 +425,8 @@ label {
   }
 }
 
-/* dev gallery fixture picker (/dev only) */
+/* ---------- dev gallery (/dev only) ---------- */
+
 .dev-picker {
   position: fixed;
   left: var(--s2);
@@ -489,6 +437,12 @@ label {
   font-size: 16px;
   opacity: 0.85;
 }
+.dev-sheet {
+  max-width: 1000px;
+}
+.dev-sheet .row-wrap {
+  row-gap: var(--s4);
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -498,12 +452,4 @@ label {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* dev card sheet (/dev?f=cards): wider than a phone column, room for hanging tags */
-.dev-sheet {
-  max-width: 1000px;
-}
-.dev-sheet .row-wrap {
-  row-gap: 20px;
 }

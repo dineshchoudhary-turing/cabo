@@ -108,6 +108,8 @@ export interface Reveal {
 export interface GameEvent {
   seq: number
   text: string
+  /** The actor, when `text` starts with their name. */
+  by?: PlayerId
   /** Card positions to highlight briefly (never values). */
   highlight?: { player: PlayerId; slot: number }[]
 }
@@ -209,7 +211,7 @@ export interface RoomView {
 }
 
 export type ClientMsg =
-  /** First message on every connection. create=true claims a fresh room (error 'taken' if it already has players). token resumes a seat. */
+  /** First message on every connection. create=true claims a fresh room (error 'taken' if it already has players). token resumes a seat; an unknown token (16+ chars) becomes the new seat's token, so a retried hello is safe. */
   | { type: 'hello'; name: string; token?: string; create?: boolean }
   /** Host only, lobby, 2–4 players. */
   | { type: 'start' }

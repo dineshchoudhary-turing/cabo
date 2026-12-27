@@ -8,11 +8,6 @@ export type Result = { ok: true; state: GameState } | { ok: false; error: string
 
 const HAND_SIZE = 4
 const MAX_EVENTS = 20
-const POWER_TEXT: Record<Power, string> = {
-  peek: 'look at one of their own cards',
-  spy: "look at another player's card",
-  swap: 'swap a card with another player',
-}
 
 /** Deterministic PRNG for tests and seeding. */
 export function mulberry32(seed: number): Rng {
@@ -98,7 +93,7 @@ export function removePlayer(state: GameState, playerId: PlayerId): GameState {
   p.left = true
   p.hand = []
   s.reveals = s.reveals.filter((r) => r.to !== playerId && r.player !== playerId)
-  log(s, `${p.name} left the game`)
+  log(s, `${p.name} left`)
 
   if (active(s).length < 2) {
     endGame(s)
@@ -164,9 +159,10 @@ function nextActive(s: GameState, seat: number): number {
   return seat
 }
 
-function log(s: GameState, text: string, highlight?: { player: PlayerId; slot: number }[]) {
+/** `by`: the actor, when the text starts with their name (the client shows "You" for its own). */
+function log(s: GameState, text: string, highlight?: { player: PlayerId; slot: number }[], by?: PlayerId) {
   const seq = (s.events.at(-1)?.seq ?? 0) + 1
-  s.events.push(highlight ? { seq, text, highlight } : { seq, text })
+  s.events.push({ seq, text, ...(highlight && { highlight }), ...(by && { by }) })
   if (s.events.length > MAX_EVENTS) s.events = s.events.slice(-MAX_EVENTS)
 }
 
@@ -189,13 +185,13 @@ function deal(s: GameState, startSeat: number, rng: Rng) {
   s.reveals = []
   s.lastRound = null
   s.winners = []
-  log(s, `Round ${s.round}: everyone, look at 2 of your cards. ${s.players[startSeat].name} goes first.`)
+  log(s, `${s.players[startSeat].name} goes first`)
 }
 
 function startTurns(s: GameState) {
   s.phase = 'turn'
   s.turn = { step: 'start' }
-  log(s, `Everyone has looked. ${s.players[s.current].name}'s turn.`)
+  log(s, 'Everyone has looked')
 }
 
 /** Returns an error message, or null after applying the action to s. */
@@ -217,7 +213,7 @@ function apply(s: GameState, playerId: PlayerId, a: Action): string | null {
     if (err) return err
     me.peeked = true
     for (const slot of slots) s.reveals.push({ to: me.id, player: me.id, slot, card: me.hand[slot].card })
-    log(s, `${me.name} looked at 2 of their cards`, slots.map((slot) => ({ player: me.id, slot })))
+    log(s, `${me.name} looked at 2 cards`, slots.map((slot) => ({ player: me.id, slot })), me.id)
     if (active(s).every((p) => p.peeked)) startTurns(s)
     return null
   }
@@ -240,10 +236,10 @@ function apply(s: GameState, playerId: PlayerId, a: Action): string | null {
       if (s.deck.length === 0) return 'The deck is empty'
       const card = s.deck.pop()!
       s.turn = { step: 'drawn', card }
-      log(s, `${me.name} drew from the deck`)
+      log(s, `${me.name} drew a card`, undefined, me.id)
       if (s.deck.length === 0) {
         s.deckOut = true
-        log(s, 'That was the last card in the deck. The round ends after this turn.')
+        log(s, 'The deck is empty')
       }
       return null
     }
@@ -254,7 +250,7 @@ function apply(s: GameState, playerId: PlayerId, a: Action): string | null {
       if (err) return err
       const card = s.discard.pop()!
       const x = exchange(s, me, a.slots, card, true)
-      log(s, `${me.name} took the ${cardName(card)} from the discard pile. ${x.text}`, x.highlight)
+      log(s, `${me.name} took ${cardName(card)}${x.text}`, x.highlight, me.id)
       endTurn(s)
       return null
     }
@@ -262,7 +258,7 @@ function apply(s: GameState, playerId: PlayerId, a: Action): string | null {
       if (t.step !== 'start') return wrongStep
       if (s.caboBy !== null) return 'Cabo has already been called'
       s.caboBy = seat
-      log(s, `${me.name} called Cabo! Everyone else gets one more turn.`)
+      log(s, `${me.name} called Cabo`, undefined, me.id)
       endTurn(s)
       return null
     }
@@ -270,13 +266,9 @@ function apply(s: GameState, playerId: PlayerId, a: Action): string | null {
       if (t.step !== 'drawn') return wrongStep
       s.discard.push(t.card)
       const power = powerOf(t.card)
-      if (power) {
-        s.turn = { step: 'power', power }
-        log(s, `${me.name} discarded ${aCard(t.card)} and may ${POWER_TEXT[power]}`)
-      } else {
-        log(s, `${me.name} discarded ${aCard(t.card)}`)
-        endTurn(s)
-      }
+      log(s, `${me.name} discarded ${cardName(t.card)}`, undefined, me.id)
+      if (power) s.turn = { step: 'power', power }
+      else endTurn(s)
       return null
     }
     case 'exchange': {
@@ -284,7 +276,7 @@ function apply(s: GameState, playerId: PlayerId, a: Action): string | null {
       const err = checkSlots(me, a.slots)
       if (err) return err
       const x = exchange(s, me, a.slots, t.card, false)
-      log(s, `${me.name} kept the card they drew. ${x.text}`, x.highlight)
+      log(s, `${me.name} kept the drawn card${x.text}`, x.highlight, me.id)
       endTurn(s)
       return null
     }
@@ -297,7 +289,7 @@ function apply(s: GameState, playerId: PlayerId, a: Action): string | null {
     }
     case 'skipPower': {
       if (t.step !== 'power') return wrongStep
-      log(s, `${me.name} chose not to ${POWER_TEXT[t.power]}`)
+      log(s, `${me.name} skipped ${t.power[0].toUpperCase()}${t.power.slice(1)}`, undefined, me.id)
       endTurn(s)
       return null
     }
@@ -314,12 +306,9 @@ function checkSlots(p: GamePlayer, slots: unknown): string | null {
   return null
 }
 
-/** "a 5♥", "an 8♣", "an A♠". */
-const aCard = (c: Card) => `${cardRank(c) === '8' || cardRank(c) === 'A' ? 'an' : 'a'} ${cardName(c)}`
-
 const isSlot = (p: GamePlayer, i: unknown): i is number => Number.isInteger(i) && (i as number) >= 0 && (i as number) < p.hand.length
 
-/** Exchange `card` for the chosen slots per the matching rule (all chosen cards share one cardValue). Returns the public event text and positions to highlight. */
+/** Exchange `card` for the chosen slots per the matching rule (all chosen cards share one cardValue). Returns the event text's tail and positions to highlight. */
 function exchange(s: GameState, p: GamePlayer, slots: number[], card: Card, faceUp: boolean) {
   const chosen = [...slots].sort((x, y) => x - y)
   const values = chosen.map((i) => p.hand[i].card)
@@ -328,14 +317,14 @@ function exchange(s: GameState, p: GamePlayer, slots: number[], card: Card, face
     p.hand[chosen[0]] = { card, faceUp }
     for (const i of chosen.slice(1).reverse()) p.hand.splice(i, 1)
     return {
-      text: values.length === 1 ? `They discarded ${aCard(values[0])}.` : `They matched ${values.length} × ${cardRank(values[0])} and discarded them.`,
+      text: ` and discarded ${values.length === 1 ? cardName(values[0]) : `${values.length} × ${cardRank(values[0])}`}`,
       highlight: [{ player: p.id, slot: chosen[0] }],
     }
   }
   for (const i of chosen) p.hand[i].faceUp = true
   p.hand.push({ card, faceUp })
   return {
-    text: `Their cards didn't match (${values.map(cardName).join(', ')}), so those stay face up and the new card is added to their hand.`,
+    text: `. No match: ${values.map(cardName).join(', ')} stay face up`,
     highlight: [...chosen, p.hand.length - 1].map((slot) => ({ player: p.id, slot })),
   }
 }
@@ -353,7 +342,7 @@ function usePower(s: GameState, me: GamePlayer, power: Power, target: unknown): 
     if (!isSlot(me, tg.slot)) return 'Pick a card from your own hand'
     if (me.hand[tg.slot].faceUp) return 'Pick one of your face-down cards'
     s.reveals.push({ to: me.id, player: me.id, slot: tg.slot, card: me.hand[tg.slot].card })
-    log(s, `${me.name} peeked at one of their own cards`, [{ player: me.id, slot: tg.slot }])
+    log(s, `${me.name} peeked at a card`, [{ player: me.id, slot: tg.slot }], me.id)
     return null
   }
   const them = other(tg.player)
@@ -364,17 +353,22 @@ function usePower(s: GameState, me: GamePlayer, power: Power, target: unknown): 
   if (tg.power === 'spy') {
     if (them.hand[theirSlot].faceUp) return 'That card is already face up'
     s.reveals.push({ to: me.id, player: them.id, slot: theirSlot, card: them.hand[theirSlot].card })
-    log(s, `${me.name} spied on one of ${them.name}'s cards`, [{ player: them.id, slot: theirSlot }])
+    log(s, `${me.name} spied on ${them.name}’s card`, [{ player: them.id, slot: theirSlot }], me.id)
     return null
   }
   // swap
   if (!isSlot(me, tg.mySlot)) return 'Pick a card from your own hand'
   if (s.caboBy !== null && s.players[s.caboBy] === them) return `${them.name} called Cabo, so their cards are locked`
   ;[me.hand[tg.mySlot], them.hand[theirSlot]] = [them.hand[theirSlot], me.hand[tg.mySlot]]
-  log(s, `${me.name} swapped one of their cards with one of ${them.name}'s`, [
-    { player: me.id, slot: tg.mySlot },
-    { player: them.id, slot: theirSlot },
-  ])
+  log(
+    s,
+    `${me.name} swapped a card with ${them.name}`,
+    [
+      { player: me.id, slot: tg.mySlot },
+      { player: them.id, slot: theirSlot },
+    ],
+    me.id,
+  )
   return null
 }
 
@@ -408,18 +402,18 @@ function endRound(s: GameState) {
     if (kamikaze !== -1) {
       if (i === kamikaze) {
         roundScore = 0
-        notes.push('Kamikaze! Two queens and two black kings score 0')
+        notes.push('Kamikaze: 0')
       } else {
         roundScore = 50
-        notes.push(`${players[kamikaze].name}'s Kamikaze: 50 points`)
+        notes.push(`+50 from ${players[kamikaze].name}’s Kamikaze`)
       }
     } else if (p === caller) {
       if (sums[i] <= lowest) {
         roundScore = 0
-        notes.push(`Called Cabo with the lowest hand: 0`)
+        notes.push('Lowest hand: 0')
       } else {
         roundScore = sums[i] + 10
-        notes.push('+10 Cabo penalty (not the lowest hand)')
+        notes.push('+10, not the lowest')
       }
     }
     const totalBefore = p.total
@@ -427,7 +421,7 @@ function endRound(s: GameState) {
     if (totalAfter === 100 && !p.resetUsed) {
       totalAfter = 50
       p.resetUsed = true
-      notes.push('Hit exactly 100: reset to 50')
+      notes.push('Exactly 100: back to 50')
     }
     p.total = totalAfter
     p.history.push(roundScore)
@@ -438,7 +432,7 @@ function endRound(s: GameState) {
   s.phase = 'roundEnd'
   s.turn = { step: 'start' }
   s.reveals = []
-  log(s, `Round ${s.round} is over. All cards are revealed.`)
+  log(s, `Round ${s.round} is over`)
   if (players.some((p) => p.total > 100)) endGame(s)
 }
 
@@ -454,5 +448,5 @@ function endGame(s: GameState) {
   s.turn = { step: 'start' }
   s.winners = tied.map((p) => p.id)
   const names = tied.map((p) => p.name)
-  log(s, tied.length === 1 ? `Game over! ${names[0]} wins.` : `Game over! ${names.join(' and ')} share the win.`)
+  log(s, tied.length === 1 ? `${names[0]} wins` : `${names.join(' and ')} share the win`)
 }

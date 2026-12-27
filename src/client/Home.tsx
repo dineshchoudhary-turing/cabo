@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { CODE_ALPHABET, CODE_LENGTH } from '../shared/protocol'
-import { Card } from './Card'
-import { HowToPlay } from './HowToPlay'
+import { RulesButton } from './HowToPlay'
 import './home.css'
 
 export const NAME_KEY = 'cabo:name'
@@ -10,9 +9,11 @@ export function newCode(): string {
   return Array.from(crypto.getRandomValues(new Uint32Array(CODE_LENGTH)), n => CODE_ALPHABET[n % CODE_ALPHABET.length]).join('')
 }
 
-/** Uppercase and keep only valid code letters. */
-export const cleanCode = (s: string) =>
-  [...s.toUpperCase()].filter(c => CODE_ALPHABET.includes(c)).join('').slice(0, CODE_LENGTH)
+/** Uppercase and keep only valid code letters. A pasted share link ("…/r/QWER") gives its code. */
+export const cleanCode = (s: string) => {
+  const u = s.toUpperCase()
+  return [...(u.split('/R/')[1] ?? u)].filter(c => CODE_ALPHABET.includes(c)).join('').slice(0, CODE_LENGTH)
+}
 
 /**
  * Landing page. With `joinCode` (someone opened a share link without a saved name) it only asks for a name.
@@ -21,7 +22,6 @@ export const cleanCode = (s: string) =>
 export function Home({ joinCode }: { joinCode?: string }) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '')
   const [code, setCode] = useState(joinCode ?? '')
-  const [help, setHelp] = useState(false)
   const trimmed = name.trim()
   const nameOk = trimmed.length >= 1 && trimmed.length <= 16
 
@@ -36,46 +36,23 @@ export function Home({ joinCode }: { joinCode?: string }) {
 
   return (
     <main className="screen home">
-      <header className="home-hero">
-        <div className="home-fan" aria-hidden>
-          <Card card="KH" size="md" />
-          <Card card="7H" size="md" />
-          <Card card="9C" size="md" />
-          <Card card="QS" size="md" />
+      <h1>Cabo</h1>
+      <form className="stack" onSubmit={join}>
+        <div className="field">
+          <label htmlFor="name">Name</label>
+          <input id="name" className="input" value={name} onChange={e => setName(e.target.value)} maxLength={16} autoComplete="nickname" autoFocus={!name} />
         </div>
-        <h1>Cabo</h1>
-        <p className="home-pitch">The memory card game: keep your hand low, then call Cabo.</p>
-      </header>
-
-      <form className="home-form stack" onSubmit={join}>
-        <div className="stack-sm">
-          <label htmlFor="name">Your name</label>
-          <input
-            id="name"
-            className="input"
-            value={name}
-            onChange={e => setName(e.target.value)}
-            maxLength={16}
-            autoComplete="nickname"
-            placeholder="e.g. Maya"
-            autoFocus={!name}
-          />
-        </div>
-
         {joinCode ? (
           <button className="btn btn-primary btn-block" disabled={!nameOk}>
-            Join room {joinCode}
+            Join {joinCode}
           </button>
         ) : (
           <>
             <button type="button" className="btn btn-primary btn-block" disabled={!nameOk} onClick={() => go(`/r/${newCode()}?create=1`)}>
-              Create a room
+              New game
             </button>
-            <div className="home-or" aria-hidden>
-              or join a friend’s room
-            </div>
-            <div className="stack-sm">
-              <label htmlFor="code">Room code</label>
+            <div className="field home-join">
+              <label htmlFor="code">Code</label>
               <div className="row">
                 <input
                   id="code"
@@ -94,15 +71,8 @@ export function Home({ joinCode }: { joinCode?: string }) {
             </div>
           </>
         )}
-        {!nameOk && trimmed.length === 0 && <p className="muted home-hint">Enter a name to get started.</p>}
       </form>
-
-      <p className="home-footer">
-        <button className="btn btn-ghost" onClick={() => setHelp(true)}>
-          How to play
-        </button>
-      </p>
-      {help && <HowToPlay onClose={() => setHelp(false)} />}
+      {!joinCode && <RulesButton />}
     </main>
   )
 }

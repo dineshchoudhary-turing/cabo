@@ -1,26 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { cardName, cardRank, cardValue, powerOf, type Action, type Card as CardCode, type ClientMsg, type GameView, type PlayerView, type Power, type RoomView } from '../shared/protocol'
-import { Card, POWER_LABEL } from './Card'
-import { hasTarget, PromptBar, promptFor, type Mode } from './PromptBar'
+import { cardName, cardValue, powerOf, type Action, type Card as CardCode, type ClientMsg, type GameView, type PlayerView, type RoomView } from '../shared/protocol'
+import { Card } from './Card'
+import { RulesButton } from './HowToPlay'
+import { hasTarget, POWER_LABEL, PromptBar, promptFor, type Mode } from './PromptBar'
 import './table.css'
 
-const POWER_TEXT: Record<Power, string> = {
-  peek: 'Peek — look at one of your own face-down cards.',
-  spy: 'Spy — look at one face-down card of another player.',
-  swap: 'Swap — trade one of your cards with another player’s card. Neither card is shown.',
-}
-
 const REVEAL_MS = 4000
-
-/** One line about a drawn card: its power, or why it's good/bad to keep. */
-function drawnText(c: CardCode): string {
-  const pw = powerOf(c)
-  const v = cardValue(c)
-  if (pw) return `${cardRank(c) === 'J' || cardRank(c) === 'Q' ? `Worth ${v}. ` : ''}${POWER_TEXT[pw]}`
-  if (v === 0) return 'A red King is worth 0 — the best card in the deck.'
-  if (v === 13) return 'A black King is worth 13 — the worst card in the deck.'
-  return `Worth ${v}. No power — keep it if it’s lower than one of yours.`
-}
 
 interface Seen {
   key: string
@@ -34,8 +19,8 @@ interface Seen {
 }
 
 /**
- * Reveals (initial peek, peek, spy) show for 4s or until "Got it". The server clears peek/spy reveals on the next
- * action (and re-sends initial peeks until turns start), so cache them here and start the timer only for new ones.
+ * Reveals (initial peek, peek, spy) show face up for 4s. The server clears peek/spy reveals on the next action (and
+ * re-sends initial peeks until turns start), so cache them here and start the timer only for new ones.
  */
 function useReveals(g: GameView) {
   const [cache, setCache] = useState<Seen[]>([])
@@ -72,20 +57,16 @@ function useReveals(g: GameView) {
     return () => clearTimeout(t)
   }, [nextExpiry])
 
-  return {
-    visible,
-    valueAt: (player: string, slot: number) => visible.find(v => v.player === player && v.slot === slot)?.card,
-    dismiss: () => setCache([]),
-  }
+  return { visible, valueAt: (player: string, slot: number) => visible.find(v => v.player === player && v.slot === slot)?.card }
 }
 
-export function Table({ room, send, busy = false }: { room: RoomView; send: (m: ClientMsg) => void; busy?: boolean }) {
+/** `send` is RoomScreen's sendOnce: repeat taps before the server answers are dropped there. */
+export function Table({ room, send, reconnecting }: { room: RoomView; send: (m: ClientMsg) => void; reconnecting: boolean }) {
   const g = room.game!
-  /** busy: my last action hasn't been answered yet — ignore repeat taps. */
-  const act = (action: Action) => !busy && send({ type: 'action', action })
+  const act = (action: Action) => send({ type: 'action', action })
   const meIdx = g.players.findIndex(p => p.id === room.you)
   const me: PlayerView | undefined = g.players[meIdx]
-  const isHost = room.you === room.hostId
+  const cur = g.players[g.current]
   const isOnline = (id: string) => room.players.find(p => p.id === id)?.online ?? false
   const t = g.turn
   const myTurn = g.phase === 'turn' && g.current === meIdx && !!me && !me.left
@@ -98,20 +79,9 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
   const { mode, sel } = ui.key === stepKey ? ui : { mode: 'idle' as Mode, sel: [] as number[] }
   const setMode = (m: Mode) => setUi({ key: stepKey, mode: m, sel: [] })
   const setSel = (s: number[]) => setUi({ key: stepKey, mode, sel: s })
-  const toggle = (i: number) => setSel(sel.includes(i) ? sel.filter(x => x !== i) : [...sel, i])
 
   const [scores, setScores] = useState(false)
   const reveals = useReveals(g)
-
-  // On short phones the rows I need can be off screen (under the pinned prompt or action buttons): scroll the
-  // row I have to tap next into view — my cards, or the other players' cards for Spy and the second Swap tap.
-  const myRow = useRef<HTMLElement>(null)
-  const theirRows = useRef<HTMLElement>(null)
-  const tapTheirs = myTurn && t.step === 'power' && (t.power === 'spy' || (t.power === 'swap' && sel.length === 1))
-  const focusRow = tapTheirs ? theirRows : peeking || myTurn ? myRow : null
-  useEffect(() => {
-    focusRow?.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
-  }, [focusRow, stepKey])
 
   const newest = g.events.at(-1)
   const isHl = (pid: string, slot: number) => !!newest?.highlight?.some(h => h.player === pid && h.slot === slot)
@@ -119,13 +89,21 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
 
   const power = myTurn && t.step === 'power' && hasTarget(g, room.you, t.power) ? t.power : null
   const choosing = myTurn && mode !== 'idle'
-  const caller = g.caboBy !== null ? g.players[g.caboBy] : null
+  /** Choosing a target: every card that can't be tapped is dimmed. */
+  const targeting = peeking || choosing || power !== null
 
   /** Click handler for one of my slots, or undefined when tapping it isn't legal right now. */
   function mySlotClick(i: number): (() => void) | undefined {
     if (!me) return
-    if (peeking) return sel.length < 2 || sel.includes(i) ? () => toggle(i) : undefined
-    if (choosing) return () => toggle(i)
+    if (peeking) {
+      if (sel.includes(i)) return () => setSel([])
+      if (!sel.length) return () => setSel([i])
+      return () => {
+        setSel([sel[0], i])
+        act({ t: 'initialPeek', slots: [sel[0], i] })
+      }
+    }
+    if (choosing) return () => setSel(sel.includes(i) ? sel.filter(x => x !== i) : [...sel, i])
     if (power === 'peek') return me.hand[i].faceUp ? undefined : () => act({ t: 'usePower', target: { power: 'peek', slot: i } })
     if (power === 'swap') return () => setSel(sel[0] === i ? [] : [i])
   }
@@ -137,257 +115,272 @@ export function Table({ room, send, busy = false }: { room: RoomView; send: (m: 
       return () => act({ t: 'usePower', target: { power: 'swap', mySlot: sel[0], player: p.id, theirSlot: j } })
   }
 
-  function confirmCabo() {
-    if (confirm('Call Cabo? Everyone else gets one last turn, then the round ends. If your hand isn’t the lowest, you get +10.')) act({ t: 'cabo' })
-  }
+  const mismatch =
+    choosing && !!me && sel.length >= 2 && sel.every(i => me.hand[i].faceUp) && new Set(sel.map(i => cardValue(me.hand[i].card!))).size > 1
+  const prompt = promptFor(room, mode, sel.length, mismatch)
+  const spoken = reveals.visible
+    .map(v => `${v.player === room.you ? 'Your' : `${g.players.find(p => p.id === v.player)?.name}’s`} card ${v.slot + 1} is ${cardName(v.card)}.`)
+    .join(' ')
 
-  function confirmKick(p: PlayerView) {
-    if (confirm(`Remove ${p.name} from the game? Their cards are set aside and their turns are skipped.`)) send({ type: 'kick', playerId: p.id })
-  }
-
-  const prompt = promptFor(room, mode, sel.length)
-  const opponents = [...g.players.slice(meIdx + 1), ...g.players.slice(0, Math.max(meIdx, 0))]
-
-  function seatHead(p: PlayerView, seat: number) {
-    const you = p.id === room.you
-    const online = isOnline(p.id)
-    return (
-      <div className="table-seat-head">
-        <h3 className="table-name">
-          {!you && <span className={`dot ${online ? 'dot-online' : 'dot-offline'}`} role="img" aria-label={online ? 'online' : 'offline'} />}
-          {you ? 'You' : p.name}
-        </h3>
-        <span className="table-pts">{p.total} points</span>
-        {!you && seat === g.current && g.phase === 'turn' && <span className="badge badge-turn">Turn</span>}
-        {seat === g.caboBy && <span className="badge badge-cabo">Cabo</span>}
-        {p.left && <span className="badge">Left</span>}
-        {!you && !online && !p.left && <span className="table-offline">offline</span>}
-        {isHost && !you && !online && !p.left && (
-          <button className="btn btn-sm table-remove" onClick={() => confirmKick(p)}>
-            Remove
-          </button>
-        )}
-      </div>
-    )
-  }
-
-  const mismatchWarn = choosing && sel.length >= 2 && (
-    <p className="table-warn">All the chosen cards must have the same value. If they don’t, they’re flipped face up and you keep the new card too.</p>
-  )
-
+  const draw = () => act({ t: 'draw' })
+  const take = () => setMode('takeDiscard')
   let actions: ReactNode = null
-  if (peeking) {
-    actions = (
-      <button className="btn btn-primary" disabled={busy || sel.length !== 2} onClick={() => act({ t: 'initialPeek', slots: [sel[0], sel[1]] })}>
-        Peek
-      </button>
-    )
-  } else if (myTurn && t.step === 'start' && mode === 'idle') {
-    actions = (
-      <>
-        <button className="btn btn-primary" disabled={busy} onClick={() => act({ t: 'draw' })}>
-          Draw
-        </button>
-        <button className="btn btn-secondary" disabled={busy || g.caboBy !== null} onClick={confirmCabo}>
-          Call Cabo
-        </button>
-      </>
-    )
-  } else if (choosing) {
+  if (choosing) {
     const slots = [...sel].sort((a, b) => a - b)
     actions = (
       <>
-        <button
-          className="btn btn-primary"
-          disabled={busy || !sel.length}
-          onClick={() => act(mode === 'exchange' ? { t: 'exchange', slots } : { t: 'takeDiscard', slots })}
-        >
-          Swap in{sel.length > 1 ? ` ${sel.length} cards` : ''}
+        <button className="btn btn-secondary" onClick={() => setMode('idle')}>
+          Cancel
         </button>
-        <button className="btn btn-ghost" onClick={() => setMode('idle')}>
-          {mode === 'exchange' ? 'Back' : 'Cancel'}
+        <button className="btn btn-primary" disabled={!sel.length} onClick={() => act(mode === 'exchange' ? { t: 'exchange', slots } : { t: 'takeDiscard', slots })}>
+          {sel.length > 1 ? `Replace ${sel.length}` : 'Replace'}
         </button>
       </>
     )
-  } else if (myTurn && t.step === 'drawn' && t.card !== null) {
-    // Only promise the power if there's something to use it on (e.g. Swap when the only other player called Cabo).
-    const pw = powerOf(t.card)
+  } else if (myTurn && t.step === 'start') {
     actions = (
       <>
-        <button className="btn btn-secondary" disabled={busy} onClick={() => act({ t: 'discardDrawn' })}>
-          {pw && hasTarget(g, room.you, pw) ? `Discard & use ${POWER_LABEL[pw]}` : 'Discard'}
+        {g.deckCount > 0 && (
+          <button className="btn btn-primary" onClick={draw}>
+            Draw
+          </button>
+        )}
+        {g.discardTop && (
+          <button className="btn btn-secondary" onClick={take}>
+            Take {cardName(g.discardTop)}
+          </button>
+        )}
+        {g.caboBy === null && (
+          <button
+            className="btn btn-secondary"
+            onClick={() => confirm('Call Cabo? Everyone else gets one more turn. If your hand isn’t the lowest, you get +10.') && act({ t: 'cabo' })}
+          >
+            Cabo
+          </button>
+        )}
+      </>
+    )
+  } else if (myTurn && t.step === 'drawn' && t.card) {
+    const pw = powerOf(t.card)
+    const usable = pw && hasTarget(g, room.you, pw)
+    actions = (
+      <>
+        <button className="btn btn-secondary" onClick={() => setMode('exchange')}>
+          Keep
         </button>
-        <button className="btn btn-primary" onClick={() => setMode('exchange')}>
-          Swap into my hand
+        <button className={`btn ${usable ? 'btn-primary' : 'btn-secondary'}`} onClick={() => act({ t: 'discardDrawn' })}>
+          {usable ? `Use ${POWER_LABEL[pw]}` : 'Discard'}
         </button>
       </>
     )
   } else if (myTurn && t.step === 'power') {
     actions = (
-      <button className="btn btn-ghost" disabled={busy} onClick={() => act({ t: 'skipPower' })}>
-        Skip {POWER_LABEL[t.power]}
+      <button className={`btn ${power ? 'btn-secondary' : 'btn-primary'}`} onClick={() => act({ t: 'skipPower' })}>
+        Skip
       </button>
+    )
+  } else if (room.you === room.hostId) {
+    // The host can remove whoever the game is waiting on while they're offline: the current player, or anyone
+    // who hasn't peeked yet (otherwise the peek phase never ends).
+    const waitingOn = g.phase === 'turn' ? [cur] : g.phase === 'peek' && !peeking ? g.players.filter(p => !p.peeked) : []
+    const removable = waitingOn.filter(p => p.id !== room.you && !p.left && !isOnline(p.id))
+    actions = removable.length
+      ? removable.map(p => (
+          <button
+            key={p.id}
+            className="btn btn-secondary"
+            onClick={() => confirm(`Remove ${p.name}? Their turns will be skipped.`) && send({ type: 'kick', playerId: p.id })}
+          >
+            Remove {p.name}
+          </button>
+        ))
+      : null
+  }
+
+  const showTotals = g.players.some(p => p.total > 0)
+  const opponents = [...g.players.slice(meIdx + 1), ...g.players.slice(0, Math.max(meIdx, 0))]
+
+  /** One ledger row: name cell + cards. Hands of 6+ take the full width on mobile (`is-long`). */
+  function seat(p: PlayerView, cards: ReactNode) {
+    const s = g.players.indexOf(p)
+    const you = p.id === room.you
+    const long = p.hand.length >= 6 ? ' is-long' : ''
+    const status = [s === g.caboBy && 'Cabo', p.left ? 'left' : !you && !isOnline(p.id) && 'offline'].filter(Boolean).join(' · ')
+    const current = g.phase === 'turn' && s === g.current
+    return (
+      <div key={p.id} className="table-seat" role="group" aria-label={you ? 'Your cards' : p.name}>
+        <p className={`table-name${current ? ' is-current' : ''}${long}`}>
+          {you ? 'You' : p.name}
+          {showTotals && <span className="num table-total">{p.total}</span>}
+          {status && <small>{status}</small>}
+        </p>
+        {/* Always rendered (empty for a player who left) so the next row's cards don't flow into this row. */}
+        <div className={`table-hand${hlClass}${long}${you ? ' table-mine' : ''}`} style={{ '--n': p.hand.length } as CSSProperties}>
+          {cards}
+        </div>
+      </div>
     )
   }
 
+  const deckClick = myTurn && t.step === 'start' && mode === 'idle' && g.deckCount > 0 ? draw : undefined
+  const discardClick = myTurn && t.step === 'start' && mode === 'idle' && g.discardTop ? take : undefined
   const drawnCard = myTurn && t.step === 'drawn' ? t.card : null
-  const deckClick = myTurn && t.step === 'start' && mode === 'idle' && g.deckCount > 0 ? () => act({ t: 'draw' }) : undefined
-  const discardClick =
-    myTurn && t.step === 'start' && g.discardTop !== null ? () => setMode(mode === 'takeDiscard' ? 'idle' : 'takeDiscard') : undefined
+  // A drawn or power step is always covered by the prompt, for any player.
+  const newestText = me && newest?.by === room.you ? 'You' + newest.text.slice(me.name.length) : newest?.text
+  const event = t.step !== 'start' || mode !== 'idle' ? '' : newestText
 
   return (
     <main className="table">
-      <PromptBar {...prompt}>
-        {reveals.visible.length > 0 && (
-          <div className="prompt-reveal">
-            <p>
-              {reveals.visible
-                .map(v => `${v.player === room.you ? 'Your' : `${g.players.find(p => p.id === v.player)?.name}’s`} card ${v.slot + 1} is the ${cardName(v.card)}`)
-                .join('; ')}
-              . Remember {reveals.visible.length > 1 ? 'them' : 'it'}!
-            </p>
-            <button className="btn btn-secondary btn-sm" onClick={reveals.dismiss}>
-              Got it
-            </button>
-          </div>
+      <header className="table-bar">
+        <p role="status">{reconnecting ? 'Reconnecting…' : `Round ${g.round}`}</p>
+        <div>
+          <button className="btn btn-text meta" onClick={() => setScores(true)}>
+            Scores
+          </button>
+          <RulesButton className="btn btn-text meta" />
+        </div>
+      </header>
+
+      <div className="table-side">
+        <PromptBar {...prompt} event={event} spoken={spoken}>
+          {actions}
+        </PromptBar>
+      </div>
+
+      <section className="table-seats" aria-label="Table">
+        {opponents.map(p =>
+          seat(
+            p,
+            p.hand.map((s, j) => {
+              const seen = reveals.valueAt(p.id, j)
+              const onClick = theirSlotClick(p, g.players.indexOf(p), j)
+              return (
+                <Card
+                  key={j}
+                  size="sm"
+                  card={s.card ?? seen ?? null}
+                  label={`${p.name}’s card ${j + 1}${isHl(p.id, j) ? ', last move' : ''}`}
+                  highlighted={isHl(p.id, j)}
+                  revealed={seen !== undefined}
+                  disabled={targeting && !onClick}
+                  onClick={onClick}
+                />
+              )
+            }),
+          ),
         )}
-      </PromptBar>
 
-      {caller && (
-        <p className="table-cabo" role="note">
-          {caller.id === room.you ? 'You called Cabo!' : `${caller.name} called Cabo!`} Everyone else gets one last turn.{' '}
-          {caller.id === room.you ? 'Your' : `${caller.name}’s`} cards are locked — no swapping with them.
-        </p>
-      )}
-
-      <section ref={theirRows} className="table-opponents" aria-label="Other players">
-        {opponents.map(p => {
-          const seat = g.players.indexOf(p)
-          const current = seat === g.current && g.phase === 'turn'
-          const locked = myTurn && t.step === 'power' && t.power === 'swap' && seat === g.caboBy
-          return (
-            <section key={p.id} className={`table-seat${current ? ' is-current' : ''}${p.left ? ' is-left' : ''}`} aria-label={p.name}>
-              {seatHead(p, seat)}
-              {p.left ? (
-                <p className="muted table-left-note">Removed from the game.</p>
-              ) : (
-                <div className={`table-hand${hlClass}`} style={{ '--n': p.hand.length } as CSSProperties}>
-                  {p.hand.map((s, j) => (
-                    <Card
-                      key={j}
-                      size="sm"
-                      card={s.card ?? reveals.valueAt(p.id, j) ?? null}
-                      label={`${p.name}’s card ${j + 1}${isHl(p.id, j) ? ', last move' : ''}`}
-                      highlighted={isHl(p.id, j) || reveals.valueAt(p.id, j) !== undefined}
-                      disabled={locked}
-                      onClick={theirSlotClick(p, seat, j)}
-                    />
-                  ))}
-                  {current && t.step === 'drawn' && (
-                    <div className="table-their-drawn">
-                      <Card size="sm" card={null} label={`${p.name}’s drawn card`} />
-                      <span>drew</span>
-                    </div>
-                  )}
-                  {current && t.step === 'power' && <span className={`table-using card-tag-${t.power}`}>Using {POWER_LABEL[t.power]}</span>}
-                </div>
-              )}
-            </section>
-          )
-        })}
-      </section>
-
-      <section className={`table-middle${drawnCard !== null ? ' has-drawn' : ''}`} aria-label="Deck and discard pile">
-        <div className="table-pile">
+        <div className="table-piles" role="group" aria-label="Deck and discard pile">
           {g.deckCount === 0 ? (
-            <div className="table-empty-pile" aria-label="Deck, empty" role="img" />
+            <div className={`card card-md table-empty${targeting ? ' is-disabled' : ''}`} role="img" aria-label="Deck, empty" />
           ) : (
-            <Card card={null} label={`Deck, ${g.deckCount} cards`} onClick={deckClick} />
+            <Card card={null} label={`Deck, ${g.deckCount} cards`} disabled={targeting} onClick={deckClick} />
           )}
-          <span>Deck · {g.deckCount}</span>
-        </div>
-        {drawnCard !== null && (
-          <div className="table-drawn">
-            <Card card={drawnCard} size="lg" label="Your drawn card" />
-            <p>{drawnText(drawnCard)}</p>
-          </div>
-        )}
-        <div className="table-pile">
           {g.discardTop === null ? (
-            <div className="table-empty-pile" aria-label="Discard pile, empty" role="img" />
+            <div className={`card card-md table-empty${targeting ? ' is-disabled' : ''}`} role="img" aria-label="Discard pile, empty" />
           ) : (
-            <Card card={g.discardTop} label="Discard pile" selected={mode === 'takeDiscard'} onClick={discardClick} />
+            <Card card={g.discardTop} label="Discard pile" disabled={targeting && mode !== 'takeDiscard'} onClick={discardClick} />
           )}
-          <span>Discard</span>
+          {drawnCard && <Card card={drawnCard} size="lg" label="Your drawn card" />}
+          {g.deckCount > 0 && g.deckCount <= 5 && <p className="meta num table-count">{g.deckCount} left</p>}
         </div>
-      </section>
 
-      <p className="table-event" aria-live="polite">
-        {newest?.text}
-      </p>
-
-      {me && (
-        <section ref={myRow} className={`table-seat table-me${myTurn ? ' is-current' : ''}`} aria-label="Your cards">
-          {seatHead(me, meIdx)}
-          <div className={`table-hand${hlClass}`}>
-            {me.hand.map((s, i) => {
+        {me &&
+          seat(
+            me,
+            me.hand.map((s, i) => {
               // The server keeps sending my peeked values until the next turn action; show them only for the reveal window.
-              const known = s.faceUp ? s.card : (reveals.valueAt(me.id, i) ?? null)
+              const seen = reveals.valueAt(me.id, i)
+              const onClick = mySlotClick(i)
               return (
                 <Card
                   key={i}
-                  card={known}
+                  size="hand"
+                  card={s.faceUp ? s.card : (seen ?? null)}
                   label={`Your card ${i + 1}${isHl(me.id, i) ? ', last move' : ''}`}
-                  selected={sel.includes(i)}
-                  highlighted={isHl(me.id, i) || reveals.valueAt(me.id, i) !== undefined}
-                  onClick={mySlotClick(i)}
+                  selected={onClick && (peeking || choosing || power === 'swap') ? sel.includes(i) : undefined}
+                  highlighted={isHl(me.id, i)}
+                  revealed={seen !== undefined}
+                  disabled={targeting && !onClick}
+                  onClick={onClick}
                 />
               )
-            })}
-          </div>
-        </section>
-      )}
+            }),
+          )}
+      </section>
 
-      {actions && (
-        <div className="table-dock">
-          {mismatchWarn}
-          <div className="table-actions">{actions}</div>
-        </div>
-      )}
+      {scores && <Scores room={room} onClose={() => setScores(false)} />}
+    </main>
+  )
+}
 
-      <div className="table-info">
-        <p className="muted">Round {g.round}</p>
-        <button className="btn btn-ghost btn-sm" aria-expanded={scores} aria-controls="table-scores" onClick={() => setScores(!scores)}>
-          {scores ? 'Hide scores' : 'Scores'}
+/** In-game scores: native modal dialog, one table (rows = players, columns = rounds + total). */
+function Scores({ room, onClose }: { room: RoomView; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const opener = useRef<HTMLElement | null>(null)
+  // No close() in cleanup: under StrictMode its async `close` event would shut the dialog right after opening.
+  useEffect(() => {
+    const d = ref.current!
+    if (!d.open) {
+      opener.current = document.activeElement as HTMLElement | null
+      d.showModal()
+    }
+    return () => opener.current?.focus()
+  }, [])
+  const players = room.game!.players
+  const rounds = Math.max(0, ...players.map(p => p.history.length))
+
+  return (
+    <dialog
+      ref={ref}
+      className="modal"
+      aria-labelledby="scores-title"
+      onCancel={e => {
+        e.preventDefault()
+        onClose()
+      }}
+      onClick={e => e.target === ref.current && onClose()}
+    >
+      <div className="modal-head">
+        <h2 id="scores-title">Scores</h2>
+        <button className="btn btn-text" onClick={onClose} aria-label="Close">
+          ✕
         </button>
       </div>
-
-      {scores && (
-        <section id="table-scores" className="panel table-scores" aria-label="Scores">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Player</th>
-                <th scope="col">Rounds</th>
-                <th scope="col">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {g.players.map(p => (
-                <tr key={p.id}>
-                  <th scope="row">
-                    {p.id === room.you ? 'You' : p.name}
-                    {p.left && ' (left)'}
-                  </th>
-                  <td>{p.history.length ? p.history.join(' · ') : '—'}</td>
-                  <td>{p.total}</td>
-                </tr>
+      <div className="table-scores">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Player</th>
+              {Array.from({ length: rounds }, (_, r) => (
+                <th key={r} scope="col" className="num">
+                  R{r + 1}
+                </th>
               ))}
-            </tbody>
-          </table>
-          <p className="muted table-scores-note">Lowest total wins. Over 100 ends the game; landing on exactly 100 resets you to 50 once.</p>
-        </section>
-      )}
-    </main>
+              <th scope="col" className="num">
+                Total
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {players.map(p => (
+              <tr key={p.id}>
+                <th scope="row">
+                  {p.id === room.you ? 'You' : p.name}
+                  {p.left && <span className="muted"> left</span>}
+                </th>
+                {Array.from({ length: rounds }, (_, r) => (
+                  <td key={r} className="muted">
+                    {p.history[r] ?? ''}
+                  </td>
+                ))}
+                <td className="table-scores-total">{p.total}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="meta table-scores-note">Over 100 ends the game. Exactly 100 resets to 50, once.</p>
+    </dialog>
   )
 }

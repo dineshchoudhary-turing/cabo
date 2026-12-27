@@ -8,6 +8,8 @@ export type RoomError = { code: ErrorCode; message: string }
 const FATAL: ErrorCode[] = ['taken', 'notFound', 'full', 'started', 'badName']
 
 export const tokenKey = (code: string) => 'cabo:token:' + code
+// getRandomValues, not randomUUID: the latter is missing on plain-http LAN dev (insecure context).
+const newToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('')
 
 export function useRoom(code: string, opts: { name: string; create: boolean }) {
   const [room, setRoom] = useState<RoomView | null>(null)
@@ -23,6 +25,9 @@ export function useRoom(code: string, opts: { name: string; create: boolean }) {
     let attempt = 0
     // Only the very first hello claims the room; after welcome we resume with the token.
     let creating = create
+    // This tab's seat token, fixed for the effect's lifetime: another tab's welcome may overwrite
+    // localStorage, and re-reading it on reconnect would take over that tab's seat.
+    let myToken: string | undefined
 
     function connect() {
       setStatus('connecting')
@@ -31,8 +36,13 @@ export function useRoom(code: string, opts: { name: string; create: boolean }) {
 
       sock.onopen = () => {
         if (stopped) return
-        const token = localStorage.getItem(tokenKey(code)) ?? undefined
-        const hello: ClientMsg = creating ? { type: 'hello', name, create: true } : { type: 'hello', name, token }
+        // No token yet: mint one and save it *before* hello, so a retry after a lost welcome resumes the
+        // same seat (the server adopts an unknown token for the new seat) instead of 'taken' or a duplicate.
+        if (!myToken) {
+          myToken = localStorage.getItem(tokenKey(code)) ?? newToken()
+          localStorage.setItem(tokenKey(code), myToken)
+        }
+        const hello: ClientMsg = { type: 'hello', name, token: myToken, ...(creating && { create: true }) }
         sock.send(JSON.stringify(hello))
       }
 
@@ -45,6 +55,7 @@ export function useRoom(code: string, opts: { name: string; create: boolean }) {
           return
         }
         if (msg.type === 'welcome') {
+          myToken = msg.token
           localStorage.setItem(tokenKey(code), msg.token)
           attempt = 0
           setStatus('open')
@@ -61,6 +72,8 @@ export function useRoom(code: string, opts: { name: string; create: boolean }) {
           setError({ code: msg.code, message: msg.message })
           if (FATAL.includes(msg.code)) {
             stopped = true
+            // Refused: our token names no seat, so don't let it count as "has a seat" (main.tsx gate).
+            if (localStorage.getItem(tokenKey(code)) === myToken) localStorage.removeItem(tokenKey(code))
             setStatus('closed')
             sock.close()
           }

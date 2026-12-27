@@ -3,7 +3,8 @@
 // No dependencies (Node 24 global WebSocket). Start the app first (npx vite --port 5185), then:
 //   node e2e/bots.mjs http://localhost:5185 [games=20]
 // Games cycle through 2, 3 and 4 players. In every game one non-host bot disconnects while holding a
-// drawn card and reconnects with its token. Exit code 1 if any check failed.
+// drawn card and reconnects with its token. The host and one guest also retry their first hello on a
+// fresh socket (as after a lost welcome) and must resume the same seat. Exit code 1 if any check failed.
 
 const BASE = process.argv[2] ?? 'http://localhost:5185'
 const GAMES = Number(process.argv[3] ?? 20)
@@ -42,7 +43,7 @@ class Bot {
     this.game = game
     this.name = name
     this.view = null
-    this.token = null
+    this.token = crypto.randomUUID() // client-chosen, sent on the first hello like the real client
     this.playerId = null
     this.actedSeq = null // one turn action per event seq
     this.peekRound = 0
@@ -62,6 +63,7 @@ class Bot {
         const msg = JSON.parse(e.data)
         if (msg.type === 'welcome') {
           if (this.playerId && msg.playerId !== this.playerId) this.game.fail(`${this.name} resumed as a different player`)
+          if (hello.token && msg.token !== hello.token) this.game.fail(`${this.name} was given a different token than it sent`)
           this.token = msg.token
           this.playerId = msg.playerId
           resolve(msg)
@@ -111,14 +113,22 @@ class Game {
   async play() {
     for (let tries = 0; ; tries++) {
       try {
-        await this.host.connect({ type: 'hello', name: this.host.name, create: true })
+        await this.host.connect({ type: 'hello', name: this.host.name, token: this.host.token, create: true })
         break
       } catch (e) {
         if (tries > 3 || !String(e.message).includes('taken')) throw e
         this.code = randomCode()
       }
     }
-    for (const b of this.bots.slice(1)) await b.connect({ type: 'hello', name: b.name })
+    // Retry the create and the first join on fresh sockets, as after a lost welcome: each must resume the
+    // same seat (not 'taken', not a duplicate). connect() checks the id; the lobby-size wait catches duplicates.
+    const retry = (b, extra) => {
+      b.ws.close()
+      return b.connect({ type: 'hello', name: b.name, token: b.token, ...extra })
+    }
+    await retry(this.host, { create: true })
+    for (const b of this.bots.slice(1)) await b.connect({ type: 'hello', name: b.name, token: b.token })
+    await retry(this.bots[1], {})
     await waitFor(() => this.bots.every((b) => b.view?.players.length === this.n), 3000, 'everyone in the lobby')
 
     const finished = new Promise((resolve, reject) => {

@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
-import { cardName, type GameView, type Power, type RoomView } from '../shared/protocol'
-import { POWER_LABEL } from './Card'
+import { cardName, cardValue, powerOf, type GameView, type Power, type RoomView } from '../shared/protocol'
 
 /** Local table mode while it's my turn: choosing slots to replace with the discard or my drawn card. */
 export type Mode = 'idle' | 'takeDiscard' | 'exchange'
+
+export const POWER_LABEL: Record<Power, string> = { peek: 'Peek', spy: 'Spy', swap: 'Swap' }
 
 /** Is there anything the current player can use this power on? (Swap can't touch the Cabo caller.) */
 export function hasTarget(g: GameView, meId: string, power: Power): boolean {
@@ -16,90 +17,82 @@ export function hasTarget(g: GameView, meId: string, power: Power): boolean {
 
 const list = (names: string[]) => (names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
 
-/** What's happening and what I can do right now: a short title, one instruction line and an optional hint. */
+const POWER_DETAIL: Record<Power, string> = {
+  peek: 'Peek: look at one of your cards.',
+  spy: 'Spy: look at one of another player’s cards.',
+  swap: 'Swap: trade one of your cards with another player’s. Neither is shown.',
+}
+const ING: Record<Power, string> = { peek: 'peeking', spy: 'spying', swap: 'swapping' }
+const NOTHING: Record<Power, string> = { peek: 'Nothing to peek', spy: 'Nothing to spy on', swap: 'Nothing to swap with' }
+
+/** What's happening, in one title and at most one detail line (DESIGN.md §4). Buttons are built by Table. */
 export interface Prompt {
   title: string
-  text: string
-  hint?: string
-  mine: boolean
+  text?: string
 }
 
-export function promptFor(room: RoomView, mode: Mode, selected: number): Prompt {
+/** `mismatch`: 2+ selected cards are all face up and their values differ (face-down values aren't known here). */
+export function promptFor(room: RoomView, mode: Mode, selected: number, mismatch = false): Prompt {
   const g = room.game!
   const me = g.players.find(p => p.id === room.you)
-  const cur = g.players[g.current]
-  const t = g.turn
-  const deckOut = g.deckOut ? 'The deck is empty — the round ends after this turn.' : undefined
-  const swapIn = 'Tap the card(s) it replaces, then “Swap in”.'
-
-  if (!me || me.left) return { title: 'You’re watching', text: 'You were removed from this game. You can still watch.', mine: false }
+  if (!me || me.left) return { title: 'You were removed', text: 'You can still watch.' }
 
   if (g.phase === 'peek') {
-    if (!me.peeked)
-      return {
-        title: 'Look at two cards',
-        text: selected === 2 ? 'Tap “Peek” to look at them.' : `Tap 2 of your cards to look at (${selected}/2).`,
-        hint: 'You only get to look once — remember them!',
-        mine: true,
-      }
+    if (!me.peeked) return { title: 'Look at 2 of your cards', text: 'You only see them once.' }
     const waiting = g.players.filter(p => !p.left && !p.peeked).map(p => p.name)
-    return {
-      title: 'Waiting for others',
-      text: waiting.length ? `${list(waiting)} ${waiting.length > 1 ? 'are' : 'is'} still peeking…` : 'Starting…',
-      hint: 'Remember your cards — they’ll be hidden again.',
-      mine: false,
-    }
+    return { title: waiting.length ? `Waiting for ${list(waiting)}` : 'Starting…' }
   }
 
-  if (cur.id !== me.id) {
-    const online = room.players.find(p => p.id === cur.id)?.online
-    if (!online)
-      return {
-        title: `${cur.name} is offline`,
-        text: 'Waiting for them to come back.',
-        hint: room.you === room.hostId ? `You’re the host: you can remove ${cur.name} so the game goes on.` : undefined,
-        mine: false,
-      }
-    const title = g.caboBy !== null ? `${cur.name}’s last turn` : `${cur.name}’s turn`
-    if (t.step === 'drawn') return { title, text: 'Drew a card and is deciding…', hint: deckOut, mine: false }
-    if (t.step === 'power') return { title, text: `Using ${POWER_LABEL[t.power]}…`, hint: deckOut, mine: false }
-    return { title, text: 'Deciding… wait for your turn.', hint: deckOut, mine: false }
-  }
-
-  if (t.step === 'start') {
-    const top = g.discardTop && cardName(g.discardTop)
-    if (mode === 'takeDiscard') return { title: `Take the ${top}`, text: swapIn, hint: 'Tap the discard pile again to cancel.', mine: true }
-    return g.caboBy === null
-      ? {
-          title: 'Your turn',
-          text: top ? `Draw a card, take the ${top}, or call Cabo.` : 'Draw a card or call Cabo.',
-          mine: true,
-        }
-      : { title: 'Your last turn', text: top ? `Draw a card or take the ${top}.` : 'Draw a card.', mine: true }
-  }
-  if (t.step === 'drawn') {
-    const drawn = t.card && cardName(t.card)
-    if (mode === 'exchange') return { title: `Swap in the ${drawn}`, text: swapIn, hint: deckOut, mine: true }
-    return { title: `You drew the ${drawn}`, text: 'Discard it or swap it into your hand.', hint: deckOut, mine: true }
-  }
-  const P = POWER_LABEL[t.power]
-  if (!hasTarget(g, me.id, t.power)) return { title: `Nothing to ${P.toLowerCase()}`, text: `Tap “Skip ${P}” to end your turn.`, hint: deckOut, mine: true }
-  if (t.power === 'peek') return { title: 'Peek', text: 'Tap one of your face-down cards to look at it.', hint: 'Or skip.', mine: true }
-  if (t.power === 'spy') return { title: 'Spy', text: 'Tap another player’s face-down card to look at it.', hint: 'Or skip.', mine: true }
-  return selected
-    ? { title: 'Swap', text: 'Now tap the other player’s card to trade with.', hint: 'Tap your card again to change it.', mine: true }
-    : { title: 'Swap', text: 'Tap one of your cards first, then another player’s card.', hint: 'Neither card is shown. Or skip.', mine: true }
+  const p = turnPrompt(room, mode, selected, mismatch)
+  return { ...p, text: p.text ?? (g.deckOut ? 'Deck is empty. The round ends after this turn.' : undefined) }
 }
 
-export function PromptBar({ title, text, hint, mine, children }: Prompt & { children?: ReactNode }) {
+function turnPrompt(room: RoomView, mode: Mode, selected: number, mismatch: boolean): Prompt {
+  const g = room.game!
+  const cur = g.players[g.current]
+  const t = g.turn
+
+  if (cur.id !== room.you) {
+    if (!room.players.find(p => p.id === cur.id)?.online) return { title: `${cur.name} is offline` }
+    if (t.step === 'drawn') return { title: `${cur.name} drew a card` }
+    if (t.step === 'power') return { title: `${cur.name} is ${ING[t.power]}` }
+    return { title: g.caboBy !== null ? `${cur.name}’s last turn` : `${cur.name}’s turn` }
+  }
+
+  if (mode !== 'idle')
+    return {
+      title: 'Tap the cards to replace',
+      text: mismatch ? 'They don’t match: they’ll flip face up and you keep both.' : 'More than one only if they match.',
+    }
+  if (t.step === 'start') return { title: g.caboBy !== null ? 'Your last turn' : 'Your turn' }
+  if (t.step === 'drawn') {
+    const c = t.card!
+    const pw = powerOf(c)
+    const v = cardValue(c)
+    const title = `You drew ${cardName(c)}`
+    if (pw && hasTarget(g, room.you, pw)) return { title, text: POWER_DETAIL[pw] }
+    if (pw) return { title, text: `Worth ${v}. Its power can’t be used now.` }
+    if (v === 0) return { title, text: 'Worth 0, the best card.' }
+    if (v === 13) return { title, text: 'Worth 13, the worst card.' }
+    return { title, text: `Worth ${v}.` }
+  }
+  if (!hasTarget(g, room.you, t.power)) return { title: NOTHING[t.power] }
+  if (t.power === 'peek') return { title: 'Peek: tap one of your cards' }
+  if (t.power === 'spy') return { title: 'Spy: tap another player’s card' }
+  return selected ? { title: 'Now tap theirs', text: 'Tap yours again to change it.' } : { title: 'Swap: tap one of your cards', text: 'Then one of theirs. Neither is shown.' }
+}
+
+/** The one place on the table that says what is happening and what I can do. `spoken`: screen-reader-only extra (reveals). */
+export function PromptBar({ title, text, event, spoken, children }: Prompt & { event?: string; spoken?: string; children?: ReactNode }) {
   return (
-    <header className={`prompt-bar${mine ? ' is-mine' : ''}`}>
+    <section className="table-dock">
       <div role="status" aria-live="polite">
-        <p className="prompt-title">{title}</p>
-        <p className="prompt-text">{text}</p>
-        {hint && <p className="prompt-hint">{hint}</p>}
+        {event && <p className="meta prompt-event">{event}</p>}
+        <h2 className="prompt-title">{title}</h2>
+        {text && <p className="prompt-text">{text}</p>}
+        {spoken && <p className="visually-hidden">{spoken}</p>}
       </div>
-      {children}
-    </header>
+      {children && <div className="table-actions">{children}</div>}
+    </section>
   )
 }

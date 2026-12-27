@@ -1,97 +1,34 @@
+/* Home (DESIGN.md §3.1): one left-aligned column. The 32px gaps are the only separators. */
+
 .home {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: var(--s6);
-  max-width: 420px;
-  padding-top: var(--s6);
+  padding-top: var(--s7);
+}
+.home form {
+  align-self: stretch;
+  max-width: 400px;
+}
+@media (min-width: 900px) {
+  .home {
+    padding-top: 20dvh;
+  }
 }
 
-.home-hero {
-  text-align: center;
+.home-join {
+  margin-top: var(--s4); /* 16 + the stack's 16 = 32 */
 }
-.home-hero h1 {
-  font-size: clamp(3.5rem, 18vw, 4.75rem);
-  letter-spacing: -0.01em;
-  line-height: 1;
+.home-join .row {
+  align-items: flex-end;
 }
-.home-pitch {
-  max-width: 30ch;
-  margin: var(--s3) auto 0;
-  color: var(--muted);
-  font-size: var(--fs-base);
-}
-
-.home-fan {
-  position: relative;
-  height: 150px;
-  width: 260px;
-  margin: 0 auto var(--s5);
-}
-.home-fan .card {
-  position: absolute;
-  left: calc(50% - 37px);
-  bottom: 0;
-  transform-origin: 50% 190%;
-  box-shadow: 0 6px 16px #0008;
-}
-.home-fan .card:nth-child(1) {
-  transform: rotate(-21deg);
-}
-.home-fan .card:nth-child(2) {
-  transform: rotate(-7deg);
-}
-.home-fan .card:nth-child(3) {
-  transform: rotate(7deg);
-}
-.home-fan .card:nth-child(4) {
-  transform: rotate(21deg);
-}
-/* The hero is about the cards, not the rules. */
-.home-fan .card-tag {
-  display: none;
-}
-
-.home-form {
-  gap: var(--s5);
-}
-
-.home-or {
-  display: flex;
-  align-items: center;
-  gap: var(--s3);
-  color: var(--muted);
-  font-size: var(--fs-sm);
-}
-.home-or::before,
-.home-or::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--hair);
-}
-
 .home-code {
   flex: 1;
-  min-width: 0;
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 22px;
-  letter-spacing: 0.3em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
 }
-.home-code::placeholder {
-  letter-spacing: 0.3em;
-}
-.home-form .row .btn {
-  flex: none;
-  min-width: 96px;
-}
-
-.home-hint {
-  text-align: center;
-  font-size: var(--fs-md);
-}
-
-.home-footer {
-  text-align: center;
+.home .btn-text {
+  justify-content: flex-start; /* keep the 44px target but align the text with the column edge */
 }
